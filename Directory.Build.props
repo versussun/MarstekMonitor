@@ -1,0 +1,9 @@
+<Project>
+  <PropertyGroup>
+    <!-- Единая версия для приложения и установщика -->
+    <Version>1.1.0</Version>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <LangVersion>latest</LangVersion>
+  </PropertyGroup>
+</Project>

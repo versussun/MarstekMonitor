@@ -1,0 +1,10 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/Marstek.Core/Marstek.Core.csproj" />
+    <Project Path="src/Marstek.Cli/Marstek.Cli.csproj" />
+    <Project Path="src/Marstek.Tray/Marstek.Tray.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/Marstek.Core.Tests/Marstek.Core.Tests.csproj" />
+  </Folder>
+</Solution>

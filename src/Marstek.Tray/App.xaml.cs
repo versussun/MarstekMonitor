@@ -1,0 +1,194 @@
+using System.Windows;
+using Marstek.Core.Monitoring;
+
+namespace Marstek.Tray;
+
+public partial class App : Application
+{
+    private const string InstanceName = "MarstekMonitor";
+
+    private readonly BatteryMonitor _monitor = new();
+    private AlertTracker _alerts = new();
+    private SingleInstance? _instance;
+    private TrayIcon? _tray;
+    private MainWindow? _window;
+
+    public static new App Current => (App)Application.Current;
+
+    public AppSettings Settings { get; private set; } = new();
+
+    public MonitorState State => _monitor.State;
+
+    /// <summary>true, когда приложение действительно закрывается (а не просто прячется окно).</summary>
+    public bool IsExiting { get; private set; }
+
+    protected override async void OnStartup(StartupEventArgs e)
+    {
+        base.OnStartup(e);
+
+        if (TryRunServiceCommand(e.Args))
+        {
+            IsExiting = true;
+            Shutdown();
+            return;
+        }
+
+        try
+        {
+            if (e.Args.Contains("--enable-autostart"))
+            {
+                // Первая установка из MSI. Ошибка здесь не должна мешать запуску.
+                try
+                {
+                    AutoStart.SetEnabled(true);
+                    ServiceLog.Write($"enable-autostart: written, read back enabled={AutoStart.IsEnabled}");
+                }
+                catch (Exception ex)
+                {
+                    ServiceLog.Write($"enable-autostart failed: {ex.GetType().Name}: {ex.Message}");
+                }
+            }
+
+            _instance = SingleInstance.TryAcquire(InstanceName);
+            if (_instance is null)
+            {
+                // Уже запущено — просим первую копию показать окно.
+                SingleInstance.SignalShow(InstanceName);
+                Shutdown();
+                return;
+            }
+            _instance.ShowRequested += () => Dispatcher.InvokeAsync(ShowMainWindow);
+            _instance.ExitRequested += () => Dispatcher.InvokeAsync(ExitApp);
+
+            Settings = AppSettings.Load();
+            RebuildAlerts();
+
+            _tray = new TrayIcon(_monitor.State, Settings.LowPercent);
+            _tray.OpenRequested += ShowMainWindow;
+            _tray.RefreshRequested += _monitor.RefreshNow;
+            _tray.ExitRequested += ExitApp;
+
+            _monitor.StateChanged += state => Dispatcher.InvokeAsync(() => OnStateChanged(state));
+
+            var startMinimized = e.Args.Contains("--minimized");
+            if (Settings.ToMonitorSettings() is { } monitorSettings)
+            {
+                await _monitor.StartAsync(monitorSettings);
+                if (!startMinimized) ShowMainWindow();
+            }
+            else
+            {
+                // Первый запуск: батарея ещё не выбрана — открываем окно и сразу ищем её в сети.
+                ShowMainWindow();
+                _window?.StartDiscovery();
+            }
+        }
+        catch (Exception ex)
+        {
+            MessageBox.Show($"Не удалось запустить Marstek Monitor:\n{ex.Message}", "Marstek Monitor",
+                MessageBoxButton.OK, MessageBoxImage.Error);
+            IsExiting = true;
+            Shutdown(1);
+        }
+    }
+
+    /// <summary>
+    /// Служебные команды без интерфейса (их вызывает установщик). Никаких окон с ошибками —
+    /// иначе тихая установка или удаление зависнет на MessageBox.
+    /// </summary>
+    private bool TryRunServiceCommand(string[] args)
+    {
+        try
+        {
+            if (args.Length >= 2 && args[0] == "--preview")
+            {
+                // Для разработки: значки и снимки окна в указанную папку.
+                IsExiting = true; // окна превью должны закрываться, а не прятаться
+                PreviewRenderer.Render(args[1]);
+                return true;
+            }
+
+            if (args.Contains("--remove-autostart"))
+            {
+                // Удаление программы: убрать запись автозапуска.
+                AutoStart.SetEnabled(false);
+                ServiceLog.Write($"remove-autostart: done, read back enabled={AutoStart.IsEnabled}");
+                return true;
+            }
+
+            if (args.Contains("--exit"))
+            {
+                // Штатно закрыть запущенную копию (перед обновлением или удалением).
+                var signalled = SingleInstance.SignalExit(InstanceName);
+                var exited = !signalled || SingleInstance.WaitForOtherProcessesToExit(TimeSpan.FromSeconds(10));
+                ServiceLog.Write($"exit: running={signalled}, closed={exited}");
+                return true;
+            }
+        }
+        catch (Exception ex)
+        {
+            ServiceLog.Write($"service command failed: {ex.GetType().Name}: {ex.Message}");
+            return true; // служебная команда не удалась — просто выходим
+        }
+
+        return false;
+    }
+
+    /// <summary>Сохраняет настройки и перезапускает опрос.</summary>
+    public async Task ApplySettingsAsync(AppSettings settings)
+    {
+        Settings = settings;
+        settings.Save();
+        RebuildAlerts();
+
+        if (settings.ToMonitorSettings() is { } monitorSettings)
+            await _monitor.StartAsync(monitorSettings);
+        else
+            await _monitor.StopAsync();
+    }
+
+    public void RefreshNow() => _monitor.RefreshNow();
+
+    private void OnStateChanged(MonitorState state)
+    {
+        _tray?.Update(state, Settings.LowPercent);
+        _window?.ShowState(state);
+
+        if (_alerts.Evaluate(state, DateTime.Now) is { } alert)
+            _tray?.Notify(alert);
+    }
+
+    private void RebuildAlerts() =>
+        _alerts = new AlertTracker
+        {
+            LowPercent = Settings.LowPercent,
+            CriticalPercent = Settings.CriticalPercent,
+        };
+
+    private void ShowMainWindow()
+    {
+        _window ??= new MainWindow();
+        _window.Show();
+        if (_window.WindowState == WindowState.Minimized)
+            _window.WindowState = WindowState.Normal;
+        _window.Activate();
+    }
+
+    private async void ExitApp()
+    {
+        IsExiting = true;
+        _tray?.Dispose(); // сразу убираем значок из трея
+        _tray = null;
+        await _monitor.DisposeAsync();
+        _instance?.Dispose();
+        Shutdown();
+    }
+
+    protected override void OnSessionEnding(SessionEndingCancelEventArgs e)
+    {
+        // Выход из Windows: окно не должно отменять закрытие.
+        IsExiting = true;
+        _tray?.Dispose();
+        base.OnSessionEnding(e);
+    }
+}

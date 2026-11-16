@@ -1,0 +1,32 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <UseWPF>true</UseWPF>
+    <!-- WinForms нужен только ради NotifyIcon: надёжный значок в трее без сторонних пакетов -->
+    <UseWindowsForms>true</UseWindowsForms>
+    <RootNamespace>Marstek.Tray</RootNamespace>
+    <AssemblyName>MarstekMonitor</AssemblyName>
+    <ApplicationIcon>Assets\app.ico</ApplicationIcon>
+    <Product>Marstek Monitor</Product>
+    <!-- ThemeMode (Fluent) помечен как experimental -->
+    <NoWarn>$(NoWarn);WPF0001</NoWarn>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!-- Иначе Application, MessageBox и т.п. конфликтуют между WPF и WinForms -->
+    <Using Remove="System.Windows.Forms" />
+    <Using Remove="System.Drawing" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- Постоянный значок окна и панели задач; динамическая батарейка — только в трее -->
+    <Resource Include="Assets\app.ico" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\Marstek.Core\Marstek.Core.csproj" />
+  </ItemGroup>
+
+</Project>

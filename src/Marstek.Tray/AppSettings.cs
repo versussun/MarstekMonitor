@@ -1,0 +1,49 @@
+using System.IO;
+using System.Net;
+using System.Text.Json;
+using Marstek.Core.Monitoring;
+
+namespace Marstek.Tray;
+
+/// <summary>Настройки приложения: %AppData%\MarstekMonitor\settings.json.</summary>
+public sealed class AppSettings
+{
+    public const int MinIntervalSeconds = 30;
+
+    private static readonly JsonSerializerOptions JsonOptions = new() { WriteIndented = true };
+
+    public static string FilePath { get; } = Path.Combine(
+        Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "MarstekMonitor", "settings.json");
+
+    public string? DeviceIp { get; set; }
+    public int DevicePort { get; set; } = 30000;
+    public int PollIntervalSeconds { get; set; } = 60;
+    public int LowPercent { get; set; } = 20;
+    public int CriticalPercent { get; set; } = 10;
+
+    public static AppSettings Load()
+    {
+        try
+        {
+            if (File.Exists(FilePath))
+                return JsonSerializer.Deserialize<AppSettings>(File.ReadAllText(FilePath), JsonOptions) ?? new();
+        }
+        catch (Exception ex) when (ex is IOException or JsonException or UnauthorizedAccessException)
+        {
+            // Повреждённый файл — начинаем с настроек по умолчанию.
+        }
+
+        return new AppSettings();
+    }
+
+    public void Save()
+    {
+        Directory.CreateDirectory(Path.GetDirectoryName(FilePath)!);
+        File.WriteAllText(FilePath, JsonSerializer.Serialize(this, JsonOptions));
+    }
+
+    public MonitorSettings? ToMonitorSettings() =>
+        IPAddress.TryParse(DeviceIp, out var ip)
+            ? new MonitorSettings(ip, DevicePort, TimeSpan.FromSeconds(Math.Max(MinIntervalSeconds, PollIntervalSeconds)))
+            : null;
+}
