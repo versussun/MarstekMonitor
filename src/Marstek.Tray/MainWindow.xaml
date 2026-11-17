@@ -91,6 +91,13 @@
                                        FontSize="13"
                                        Margin="0,-6,0,0"
                                        Foreground="{StaticResource DisplayDim}" />
+                            <!-- Battery power on its own: +charging / −discharging -->
+                            <TextBlock x:Name="BatteryPowerText"
+                                       HorizontalAlignment="Center"
+                                       FontSize="14"
+                                       FontWeight="SemiBold"
+                                       Margin="0,2,0,0"
+                                       Visibility="Collapsed" />
                         </StackPanel>
                     </Grid>
 

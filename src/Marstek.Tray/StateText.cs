@@ -38,6 +38,12 @@ internal static class StateText
     public static string Power(double? watts) =>
         watts is { } w ? $"{Number(w)} {T.Watt}" : "—";
 
+    /// <summary>Battery power with a sign: "+1483 W" charging, "−173 W" discharging; empty when idle or unknown.</summary>
+    public static string BatteryPower(MonitorState state) =>
+        state.BatteryPowerW is { } w && Math.Abs(w) >= 1
+            ? $"{(w > 0 ? "+" : "−")}{Number(Math.Abs(w))} {T.Watt}"
+            : "";
+
     /// <summary>Power line for the tray tooltip.</summary>
     public static string Powers(MonitorState state) =>
         state.HasPowerData ? T.TooltipPowers(Power(state.InputW), Power(state.ConsumptionW)) : "";
@@ -99,6 +105,8 @@ internal static class StateText
             var head = $"Marstek: {Soc(state)}";
             var trend = Trend(state);
             if (trend.Length > 0) head += $", {trend}";
+            var batteryPower = state.Connection == ConnectionStatus.Online ? BatteryPower(state) : "";
+            if (batteryPower.Length > 0) head += $" {batteryPower}";
             var estimate = FormatEstimate(state, T.TooltipTimeLeft, T.TooltipTimeToFull);
             if (estimate.Length > 0) head += $", {estimate.ToLower(CultureInfo.CurrentCulture)}";
 

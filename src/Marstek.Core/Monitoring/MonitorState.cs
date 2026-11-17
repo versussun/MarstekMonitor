@@ -67,8 +67,11 @@ public sealed record MonitorState(
     public double? ConsumptionW =>
         HasPowerData ? Math.Max(0, OffGridPowerW ?? 0) + Math.Max(0, GridPowerW ?? 0) : null;
 
-    /// <summary>Whether the station runs on grid power; null — can't tell yet (see RuntimeEstimator).</summary>
+    /// <summary>Whether the station runs on grid power; null — can't tell (see RuntimeEstimator).</summary>
     public bool? GridPresent { get; init; }
+
+    /// <summary>Net battery power, W: positive — charging, negative — discharging; null — unknown.</summary>
+    public double? BatteryPowerW { get; init; }
 
     /// <summary>
     /// Everything that comes into the station, W: grid power for charging, solar, and — with the grid

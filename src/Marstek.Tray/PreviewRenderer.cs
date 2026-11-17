@@ -93,10 +93,24 @@ internal static class PreviewRenderer
         new(ConnectionStatus.Online, soc, remainingWh, 5120, 24, trend, SampleTime, null);
 
     /// <summary>Adds the time estimate the way the monitor does, with the factory DOD of 88 %.</summary>
-    private static MonitorState Estimated(MonitorState state) =>
-        new RuntimeEstimator().Update(state, 88) is { } reading
-            ? state with { Trend = reading.Trend, Estimate = reading.Estimate, GridPresent = reading.GridPresent }
+    private static MonitorState Estimated(MonitorState state)
+    {
+        var estimator = new RuntimeEstimator();
+
+        // An outage is recognized by the remaining Wh going down between polls.
+        if (state.Trend == ChargeTrend.Discharging)
+            estimator.Update(state with { RemainingWh = state.RemainingWh + 5, LastUpdated = SampleTime.AddMinutes(-2) }, 88);
+
+        return estimator.Update(state, 88) is { } reading
+            ? state with
+            {
+                Trend = reading.Trend,
+                Estimate = reading.Estimate,
+                GridPresent = reading.GridPresent,
+                BatteryPowerW = reading.BatteryPowerW,
+            }
             : state;
+    }
 
     /// <summary>Rows are 16/20/24/32 px sizes: actual size on the left, ×4 zoom on the right.</summary>
     private static void RenderIconSheet(string path)

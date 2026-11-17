@@ -5,11 +5,11 @@ namespace Marstek.Core.Tests;
 public class RuntimeEstimatorTests
 {
     private const int DefaultDod = 88; // the battery stops at 12 %
+    private static readonly DateTime T0 = new(2026, 11, 17, 12, 0, 0);
 
-    /// <param name="whTrend">The remaining-Wh trend the monitor passes in.</param>
-    private static MonitorState State(
-        double remainingWh, double? offGrid = null, double? grid = null, ChargeTrend whTrend = ChargeTrend.Unknown) =>
-        new MonitorState(ConnectionStatus.Online, remainingWh / 5120 * 100, remainingWh, 5120, 24, whTrend, DateTime.Now, null)
+    private static MonitorState State(double remainingWh, double? offGrid = null, double? grid = null, double minutes = 0) =>
+        new MonitorState(ConnectionStatus.Online, remainingWh / 5120 * 100, remainingWh, 5120, 24,
+            ChargeTrend.Unknown, T0.AddMinutes(minutes), null)
         {
             OffGridPowerW = offGrid,
             GridPowerW = grid,
@@ -17,50 +17,75 @@ public class RuntimeEstimatorTests
         };
 
     [Fact]
-    public void Outage_lasts_until_the_dod_limit_at_the_backup_socket_load()
+    public void Backup_socket_alone_is_taken_as_grid_power_at_once()
     {
-        // Real reading during an outage: 87 % (4454 Wh), backup socket 173 W, remaining Wh going down.
-        var reading = new RuntimeEstimator().Update(State(4454, offGrid: 173, grid: 0, ChargeTrend.Discharging), DefaultDod);
+        // Real reading 15:35: full, grid present, backup socket 177 W, ongrid 0.
+        var reading = new RuntimeEstimator().Update(State(5120, offGrid: 177, grid: 0), DefaultDod);
 
-        Assert.Equal(ChargeTrend.Discharging, reading?.Trend);
-        Assert.False(reading?.GridPresent);
-        Assert.Equal(EstimateKind.UntilEmpty, reading?.Estimate?.Kind);
-        // (4454 − 12 % of 5120) / 173 W ≈ 22.2 h
-        Assert.Equal((4454 - 614.4) / 173, reading!.Estimate!.Time.TotalHours, precision: 3);
-    }
-
-    [Fact]
-    public void Backup_socket_on_grid_bypass_is_not_discharging()
-    {
-        // Real reading 13:44, grid present: full, backup socket ~157 W, ongrid 0, remaining Wh unchanged for minutes.
-        var reading = new RuntimeEstimator().Update(State(5120, offGrid: 157, grid: 0, ChargeTrend.Idle), DefaultDod);
-
-        Assert.Equal(ChargeTrend.Idle, reading?.Trend);
         Assert.True(reading?.GridPresent);
+        Assert.Equal(ChargeTrend.Idle, reading?.Trend);
+        Assert.Equal(0, reading?.BatteryPowerW);
         Assert.Null(reading?.Estimate);
     }
 
     [Fact]
-    public void Backup_socket_alone_is_undecided_until_the_remaining_wh_moves()
+    public void Falling_remaining_wh_means_an_outage()
     {
-        var reading = new RuntimeEstimator().Update(State(5120, offGrid: 157, grid: 0, ChargeTrend.Unknown), DefaultDod);
+        var estimator = new RuntimeEstimator();
 
-        Assert.Equal(ChargeTrend.Unknown, reading?.Trend);
-        Assert.Null(reading?.GridPresent);
-        Assert.Null(reading?.Estimate);
+        estimator.Update(State(4459, offGrid: 173, grid: 0, minutes: 0), DefaultDod);
+        var outage = estimator.Update(State(4454, offGrid: 173, grid: 0, minutes: 2), DefaultDod);
+
+        Assert.False(outage?.GridPresent);
+        Assert.Equal(ChargeTrend.Discharging, outage?.Trend);
+        Assert.Equal(-173, outage!.BatteryPowerW!.Value, precision: 3);
+        // (4454 − 12 % of 5120) / 173 W ≈ 22.2 h
+        Assert.Equal((4454 - 614.4) / 173, outage.Estimate!.Time.TotalHours, precision: 3);
+    }
+
+    [Fact]
+    public void Steady_remaining_wh_with_enough_drawn_confirms_the_grid_after_an_outage()
+    {
+        var estimator = new RuntimeEstimator();
+        estimator.Update(State(4459, offGrid: 160, grid: 0, minutes: 0), DefaultDod);
+        Assert.False(estimator.Update(State(4454, offGrid: 160, grid: 0, minutes: 2), DefaultDod)?.GridPresent);
+
+        // The grid is back with a full-enough battery: the socket keeps drawing, the battery stays put.
+        PowerReading? reading = null;
+        for (var minute = 3; minute <= 9; minute++)
+            reading = estimator.Update(State(4454, offGrid: 160, grid: 0, minutes: minute), DefaultDod);
+
+        // 160 W for 7 minutes ≈ 18.7 Wh drawn, nothing taken from the battery.
+        Assert.True(reading?.GridPresent);
+        Assert.Equal(ChargeTrend.Idle, reading?.Trend);
+    }
+
+    [Fact]
+    public void A_slow_outage_is_not_mistaken_for_the_grid()
+    {
+        var estimator = new RuntimeEstimator();
+        estimator.Update(State(3000, offGrid: 30, grid: 0, minutes: 0), DefaultDod);
+
+        // 30 W: the battery loses 5 Wh every 10 minutes, well before 15 Wh are drawn.
+        PowerReading? reading = null;
+        for (var step = 1; step <= 6; step++)
+            reading = estimator.Update(State(3000 - 5 * step, offGrid: 30, grid: 0, minutes: 10 * step), DefaultDod);
+
+        Assert.False(reading?.GridPresent);
+        Assert.Equal(ChargeTrend.Discharging, reading?.Trend);
     }
 
     [Fact]
     public void Charging_from_the_grid_lasts_until_full_and_ignores_the_bypassed_load()
     {
         // Charging with ~150 W on the backup socket: ongrid is negative and does not include the socket load.
-        var reading = new RuntimeEstimator().Update(State(2150, offGrid: 150, grid: -1483, ChargeTrend.Discharging), DefaultDod);
+        var reading = new RuntimeEstimator().Update(State(2150, offGrid: 150, grid: -1483), DefaultDod);
 
         Assert.Equal(ChargeTrend.Charging, reading?.Trend);
         Assert.True(reading?.GridPresent);
-        Assert.Equal(EstimateKind.UntilFull, reading?.Estimate?.Kind);
-        Assert.Equal(1483, reading!.Estimate!.PowerW, precision: 3);
-        Assert.Equal((5120 - 2150) / 1483.0, reading.Estimate.Time.TotalHours, precision: 3);
+        Assert.Equal(1483, reading!.BatteryPowerW!.Value, precision: 3);
+        Assert.Equal(EstimateKind.UntilFull, reading.Estimate?.Kind);
+        Assert.Equal((5120 - 2150) / 1483.0, reading.Estimate!.Time.TotalHours, precision: 3);
     }
 
     [Fact]
@@ -75,7 +100,9 @@ public class RuntimeEstimatorTests
     [Fact]
     public void At_the_dod_limit_the_time_left_is_zero()
     {
-        var reading = new RuntimeEstimator().Update(State(600, offGrid: 173, grid: 0, ChargeTrend.Discharging), DefaultDod);
+        var estimator = new RuntimeEstimator();
+        estimator.Update(State(605, offGrid: 173, grid: 0, minutes: 0), DefaultDod);
+        var reading = estimator.Update(State(600, offGrid: 173, grid: 0, minutes: 2), DefaultDod);
 
         Assert.Equal(TimeSpan.Zero, reading?.Estimate?.Time);
     }
@@ -95,6 +122,7 @@ public class RuntimeEstimatorTests
         var reading = new RuntimeEstimator().Update(State(4454, offGrid: 4, grid: 0), DefaultDod);
 
         Assert.Equal(ChargeTrend.Idle, reading?.Trend);
+        Assert.Null(reading?.GridPresent);
         Assert.Null(reading?.Estimate);
     }
 
@@ -108,16 +136,16 @@ public class RuntimeEstimatorTests
     public void Small_fluctuations_are_averaged_but_real_changes_are_followed_at_once()
     {
         var estimator = new RuntimeEstimator { SmoothingFactor = 0.5 };
-        const ChargeTrend outage = ChargeTrend.Discharging;
 
-        estimator.Update(State(4454, offGrid: 170, grid: 0, outage), DefaultDod);
-        var jitter = estimator.Update(State(4454, offGrid: 190, grid: 0, outage), DefaultDod);
+        // Feeding the house through the grid port, so no outage detection is involved.
+        estimator.Update(State(4454, offGrid: 0, grid: 170), DefaultDod);
+        var jitter = estimator.Update(State(4454, offGrid: 0, grid: 190), DefaultDod);
         Assert.Equal(180, jitter!.Estimate!.PowerW, precision: 3);
 
-        var kettle = estimator.Update(State(4454, offGrid: 2000, grid: 0, outage), DefaultDod);
+        var kettle = estimator.Update(State(4454, offGrid: 0, grid: 2000), DefaultDod);
         Assert.Equal(2000, kettle!.Estimate!.PowerW, precision: 3);
 
-        var off = estimator.Update(State(4454, offGrid: 0, grid: 0, outage), DefaultDod);
+        var off = estimator.Update(State(4454, offGrid: 0, grid: 0), DefaultDod);
         Assert.Equal(ChargeTrend.Idle, off!.Trend);
     }
 
@@ -125,10 +153,12 @@ public class RuntimeEstimatorTests
     public void Grid_coming_back_is_followed_at_once()
     {
         var estimator = new RuntimeEstimator();
+        estimator.Update(State(3005, offGrid: 173, grid: 0, minutes: 0), DefaultDod);
+        Assert.False(estimator.Update(State(3000, offGrid: 173, grid: 0, minutes: 2), DefaultDod)?.GridPresent);
 
-        estimator.Update(State(3000, offGrid: 173, grid: 0, ChargeTrend.Discharging), DefaultDod);
-        var gridBack = estimator.Update(State(3000, offGrid: 173, grid: -1500, ChargeTrend.Discharging), DefaultDod);
+        var gridBack = estimator.Update(State(3000, offGrid: 173, grid: -1500, minutes: 3), DefaultDod);
 
+        Assert.True(gridBack?.GridPresent);
         Assert.Equal(ChargeTrend.Charging, gridBack?.Trend);
         Assert.Equal(1500, gridBack!.Estimate!.PowerW, precision: 3);
     }

@@ -12,8 +12,10 @@ local network and only reads data — it never changes modes, DOD or any other b
 - Input and output power (W) in the window and the tooltip. Output is the load on the backup (off-grid) socket
   plus power the battery feeds into the house. Input is everything coming in: grid power for charging, solar,
   and — when the station runs on grid power — the backup socket load the grid powers directly, so
-  input − output is what goes into the battery. When the socket draws power but the battery doesn't go down,
-  the app concludes the grid is on and shows "on grid power".
+  input − output is what goes into the battery; that battery power is also shown on its own inside the ring
+  (+ charging, − discharging). When only the backup socket draws power, the app assumes grid power right away
+  ("on grid power") and switches to an outage as soon as the remaining Wh drops by 5 Wh (about 2 minutes at
+  150 W); after an outage, 15 Wh drawn without the battery going down confirms the grid is back.
 - Time estimate: how long the battery will last at the current load, or how long until it is full
   while charging. It is based on the current power (smoothed over a few polls) and counts down to the
   discharge limit: set "Discharge depth (DOD)" to the same value as in the Marstek app (88 % by default,
@@ -118,8 +120,8 @@ tests/
   from the grid and positive while it feeds the house. `offgrid_power` is the backup socket load.
 - With the grid present, the backup socket runs straight from the grid: its load is not part of `ongrid_power`
   and does not drain the battery. During an outage the battery feeds it. Both cases read the same
-  (`ongrid_power` 0, `offgrid_power` = load), so the app tells them apart by whether the remaining Wh goes down;
-  until it knows, it shows no direction and no time estimate.
+  (`ongrid_power` 0, `offgrid_power` = load), so the app tells them apart by whether the remaining Wh goes down.
+  `total_grid_input_energy` doesn't help: it counts only energy that goes into the battery, not the bypass.
 - `ES.GetStatus` has no `bat_power`, so the battery power is worked out from the above. Without ES data the app
   falls back to changes in the remaining Wh.
 - `bat_capacity` (remaining Wh) moves in steps and lags behind a change of load, so the time estimate uses power.

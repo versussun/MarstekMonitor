@@ -65,6 +65,11 @@ public partial class MainWindow : Window
         SocText.Opacity = online ? 1 : 0.55;
         TrendText.Text = Capitalize(StateText.Trend(state));
 
+        var batteryPower = online ? StateText.BatteryPower(state) : "";
+        BatteryPowerText.Text = batteryPower;
+        BatteryPowerText.Visibility = batteryPower.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
+        BatteryPowerText.Foreground = state.BatteryPowerW > 0 ? GreenBrush : AmberBrush;
+
         Ring.Value = state.Soc ?? 0;
         Ring.Fill = LevelBrush(state, App.Current.Settings.LowPercent);
         Ring.IsCharging = online && state.Trend == ChargeTrend.Charging;
