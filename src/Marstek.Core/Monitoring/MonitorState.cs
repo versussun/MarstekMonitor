@@ -67,6 +67,32 @@ public sealed record MonitorState(
     public double? ConsumptionW =>
         HasPowerData ? Math.Max(0, OffGridPowerW ?? 0) + Math.Max(0, GridPowerW ?? 0) : null;
 
+    /// <summary>Whether the station runs on grid power; null — can't tell yet (see RuntimeEstimator).</summary>
+    public bool? GridPresent { get; init; }
+
+    /// <summary>
+    /// Everything that comes into the station, W: grid power for charging, solar, and — with the grid
+    /// present — the backup socket load that the grid powers directly. Null while it is unclear whether
+    /// the backup socket runs from the grid or from the battery. Input − output = battery charging power.
+    /// </summary>
+    public double? InputW
+    {
+        get
+        {
+            if (!HasPowerData) return null;
+            var gridIn = Math.Max(0, -(GridPowerW ?? 0));
+            var solar = Math.Max(0, PvPowerW ?? 0);
+            var backupLoad = Math.Max(0, OffGridPowerW ?? 0);
+            return GridPresent switch
+            {
+                true => gridIn + solar + backupLoad,
+                false => gridIn + solar,
+                null when backupLoad > 0 && gridIn == 0 && solar == 0 => null,
+                null => gridIn + solar,
+            };
+        }
+    }
+
     /// <summary>Charging power: what the battery takes from the grid plus solar, W.</summary>
     public double? ChargeInputW =>
         HasPowerData ? Math.Max(0, -(GridPowerW ?? 0)) + Math.Max(0, PvPowerW ?? 0) : null;

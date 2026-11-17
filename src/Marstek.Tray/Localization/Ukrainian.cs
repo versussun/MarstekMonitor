@@ -13,7 +13,8 @@ internal static class Ukrainian
         EnergyOf = (remaining, rated, unit) => $"{remaining} з {rated} {unit}",
         Input = "Вхід",
         Output = "Вихід",
-        TooltipPowers = (consumption, charging) => $"Споживання {consumption} · заряд {charging}",
+        OnGridPower = "від мережі",
+        TooltipPowers = (input, output) => $"Вхід {input} · вихід {output}",
 
         TimeLeft = duration => $"Вистачить на ≈ {duration}",
         TimeToFull = duration => $"До повного заряду ≈ {duration}",

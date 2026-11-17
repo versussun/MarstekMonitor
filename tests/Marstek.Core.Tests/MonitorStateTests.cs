@@ -45,10 +45,49 @@ public class MonitorStateTests
     }
 
     [Fact]
+    public void On_grid_power_the_input_includes_the_load_the_grid_powers_directly()
+    {
+        // Real reading 13:44: full, grid present, backup socket 157 W, battery not discharging.
+        var state = Base with { OffGridPowerW = 157, GridPowerW = 0, PvPowerW = 0, GridPresent = true };
+
+        Assert.Equal(157, state.InputW);
+        Assert.Equal(157, state.ConsumptionW);
+        Assert.Equal(0, state.ChargeInputW);
+    }
+
+    [Fact]
+    public void While_charging_the_input_is_charging_plus_the_bypassed_load()
+    {
+        // 13:41: the app showed 1633 W — that is the total coming in from the grid.
+        var state = Base with { OffGridPowerW = 150, GridPowerW = -1483, PvPowerW = 0, GridPresent = true };
+
+        Assert.Equal(1633, state.InputW);
+        Assert.Equal(150, state.ConsumptionW);
+        Assert.Equal(1483, state.ChargeInputW);
+    }
+
+    [Fact]
+    public void During_an_outage_nothing_comes_in()
+    {
+        var state = Base with { OffGridPowerW = 173, GridPowerW = 0, PvPowerW = 0, GridPresent = false };
+
+        Assert.Equal(0, state.InputW);
+    }
+
+    [Fact]
+    public void Input_is_unknown_until_it_is_clear_who_powers_the_backup_socket()
+    {
+        var state = Base with { OffGridPowerW = 157, GridPowerW = 0, PvPowerW = 0, GridPresent = null };
+
+        Assert.Null(state.InputW);
+    }
+
+    [Fact]
     public void Without_es_data_powers_are_unknown()
     {
         Assert.False(Base.HasPowerData);
         Assert.Null(Base.ConsumptionW);
         Assert.Null(Base.ChargeInputW);
+        Assert.Null(Base.InputW);
     }
 }

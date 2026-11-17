@@ -63,7 +63,7 @@ public partial class MainWindow : Window
         SocText.Text = state.Soc is { } soc ? $"{soc:0}" : "—";
         PercentText.Visibility = state.Soc is null ? Visibility.Collapsed : Visibility.Visible;
         SocText.Opacity = online ? 1 : 0.55;
-        TrendText.Text = Capitalize(StateText.Trend(state.Trend));
+        TrendText.Text = Capitalize(StateText.Trend(state));
 
         Ring.Value = state.Soc ?? 0;
         Ring.Fill = LevelBrush(state, App.Current.Settings.LowPercent);
@@ -74,10 +74,10 @@ public partial class MainWindow : Window
         EnergyText.Text = StateText.Energy(state);
         StatusText.Text = StateText.Connection(state);
 
-        // Input — what charges the battery, output — what it powers; lit up while power flows.
-        InputText.Text = StateText.Power(state.ChargeInputW);
+        // Input — everything coming in (grid, solar), output — what the station powers; lit up while power flows.
+        InputText.Text = StateText.Power(state.InputW);
         OutputText.Text = StateText.Power(state.ConsumptionW);
-        var inputActive = online && state.ChargeInputW > 0;
+        var inputActive = online && state.InputW > 0;
         var outputActive = online && state.ConsumptionW > 0;
         InputText.Foreground = inputActive ? GreenBrush : DisplayText;
         InputArrow.Stroke = inputActive ? GreenBrush : DisplayDim;

@@ -19,7 +19,7 @@ internal static class PreviewRenderer
     private static readonly (string Name, MonitorState State)[] Samples =
     [
         ("connecting", MonitorState.Connecting),
-        ("100", Online(100, 5120, ChargeTrend.Idle)),
+        ("100", Estimated(Online(100, 5120, ChargeTrend.Idle) with { OffGridPowerW = 157, GridPowerW = 0, PvPowerW = 0 })),
         ("87", Estimated(Online(87, 4454, ChargeTrend.Discharging) with { OffGridPowerW = 173, GridPowerW = 0, PvPowerW = 0 })),
         ("42", Estimated(Online(42, 2150, ChargeTrend.Charging) with { OffGridPowerW = 150, GridPowerW = -1483, PvPowerW = 0 })),
         ("18", Estimated(Online(18, 920, ChargeTrend.Discharging) with { OffGridPowerW = 1200, GridPowerW = 0, PvPowerW = 0 })),
@@ -45,6 +45,7 @@ internal static class PreviewRenderer
             RenderWindow(Path.Combine(directory, $"window-charging{suffix}.png"), Samples[3].State);
             RenderWindow(Path.Combine(directory, $"window-offline{suffix}.png"), Samples[6].State);
             RenderWindow(Path.Combine(directory, $"window-low{suffix}.png"), Samples[4].State);
+            RenderWindow(Path.Combine(directory, $"window-grid{suffix}.png"), Samples[1].State);
             RenderWindow(Path.Combine(directory, $"window-settings{suffix}.png"), Samples[2].State, settingsOpen: true);
             WriteTexts(Path.Combine(directory, $"texts-{language.Code}.txt"));
         }
@@ -94,7 +95,7 @@ internal static class PreviewRenderer
     /// <summary>Adds the time estimate the way the monitor does, with the factory DOD of 88 %.</summary>
     private static MonitorState Estimated(MonitorState state) =>
         new RuntimeEstimator().Update(state, 88) is { } reading
-            ? state with { Trend = reading.Trend, Estimate = reading.Estimate }
+            ? state with { Trend = reading.Trend, Estimate = reading.Estimate, GridPresent = reading.GridPresent }
             : state;
 
     /// <summary>Rows are 16/20/24/32 px sizes: actual size on the left, ×4 zoom on the right.</summary>

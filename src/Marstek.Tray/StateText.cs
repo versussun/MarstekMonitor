@@ -12,6 +12,10 @@ internal static class StateText
     public static string Soc(MonitorState state) =>
         state.Soc is { } soc ? $"{soc:0} %" : "—";
 
+    /// <summary>The state in words; idle on grid power reads "on grid power".</summary>
+    public static string Trend(MonitorState state) =>
+        state.Trend == ChargeTrend.Idle && state.GridPresent == true ? T.OnGridPower : Trend(state.Trend);
+
     public static string Trend(ChargeTrend trend) => trend switch
     {
         ChargeTrend.Charging => T.Charging,
@@ -36,7 +40,7 @@ internal static class StateText
 
     /// <summary>Power line for the tray tooltip.</summary>
     public static string Powers(MonitorState state) =>
-        state.HasPowerData ? T.TooltipPowers(Power(state.ConsumptionW), Power(state.ChargeInputW)) : "";
+        state.HasPowerData ? T.TooltipPowers(Power(state.InputW), Power(state.ConsumptionW)) : "";
 
     /// <summary>"≈ 22 h left" / "Full in ≈ 4 h 40 min"; empty when idle, unknown or the data is not fresh.</summary>
     public static string Estimate(MonitorState state) => FormatEstimate(state, T.TimeLeft, T.TimeToFull);
@@ -93,7 +97,7 @@ internal static class StateText
         else
         {
             var head = $"Marstek: {Soc(state)}";
-            var trend = Trend(state.Trend);
+            var trend = Trend(state);
             if (trend.Length > 0) head += $", {trend}";
             var estimate = FormatEstimate(state, T.TooltipTimeLeft, T.TooltipTimeToFull);
             if (estimate.Length > 0) head += $", {estimate.ToLower(CultureInfo.CurrentCulture)}";

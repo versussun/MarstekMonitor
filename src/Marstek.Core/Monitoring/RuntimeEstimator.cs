@@ -14,7 +14,8 @@ public enum EstimateKind
 public sealed record RuntimeEstimate(EstimateKind Kind, TimeSpan Time, double PowerW);
 
 /// <summary>Direction of the energy flow and the time estimate, both derived from power readings.</summary>
-public sealed record PowerReading(ChargeTrend Trend, RuntimeEstimate? Estimate);
+/// <param name="GridPresent">Whether the station runs on grid power; null — can't tell yet.</param>
+public sealed record PowerReading(ChargeTrend Trend, RuntimeEstimate? Estimate, bool? GridPresent = null);
 
 /// <summary>
 /// Estimates how long the battery will last, or how long until it is full, from the power flows
@@ -49,39 +50,42 @@ public sealed class RuntimeEstimator
             return null;
         }
 
-        if (NetBatteryPower(state) is not { } power)
+        var (net, gridPresent) = NetBatteryPower(state);
+        if (net is not { } power)
         {
             _smoothedW = null;
-            return new PowerReading(ChargeTrend.Unknown, null);
+            return new PowerReading(ChargeTrend.Unknown, null, gridPresent);
         }
 
         var watts = Smooth(power);
         if (Math.Abs(watts) < IdleBelowW)
-            return new PowerReading(ChargeTrend.Idle, null);
+            return new PowerReading(ChargeTrend.Idle, null, gridPresent);
 
         var trend = watts > 0 ? ChargeTrend.Charging : ChargeTrend.Discharging;
         if (state.RemainingWh is not { } remainingWh || state.RatedWh is not { } ratedWh || ratedWh <= 0)
-            return new PowerReading(trend, null);
+            return new PowerReading(trend, null, gridPresent);
 
         if (watts < 0)
         {
             var floorWh = ratedWh * (100 - Math.Clamp(dischargeDepthPercent, 0, 100)) / 100.0;
             var usableWh = Math.Max(0, remainingWh - floorWh);
-            return new PowerReading(trend, new RuntimeEstimate(EstimateKind.UntilEmpty, TimeSpan.FromHours(usableWh / -watts), -watts));
+            return new PowerReading(trend,
+                new RuntimeEstimate(EstimateKind.UntilEmpty, TimeSpan.FromHours(usableWh / -watts), -watts), gridPresent);
         }
 
         var missingWh = ratedWh - remainingWh;
         return new PowerReading(trend, missingWh > 0
             ? new RuntimeEstimate(EstimateKind.UntilFull, TimeSpan.FromHours(missingWh / watts), watts)
-            : null);
+            : null, gridPresent);
     }
 
     public void Reset() => _smoothedW = null;
 
     /// <summary>
     /// Net power into the battery, W: positive — charging, negative — discharging; null — not known yet.
+    /// Also whether the grid is present (null — can't tell).
     /// </summary>
-    private double? NetBatteryPower(MonitorState state)
+    private (double? Net, bool? GridPresent) NetBatteryPower(MonitorState state)
     {
         var grid = state.GridPowerW ?? 0;
         var solar = Math.Max(0, state.PvPowerW ?? 0);
@@ -89,19 +93,19 @@ public sealed class RuntimeEstimator
 
         // The grid port is working, so the grid is present and the backup socket runs straight from it.
         if (Math.Abs(grid) >= IdleBelowW)
-            return solar - grid;
+            return (solar - grid, true);
 
         if (backupLoad < IdleBelowW)
-            return solar;
+            return (solar, null);
 
         // Only the backup socket draws power. The readings are the same whether the battery feeds it
         // (an outage) or the grid does (the battery is idle), so the remaining Wh decides:
         // it goes down only in the first case.
         return state.Trend switch
         {
-            ChargeTrend.Discharging => solar - backupLoad,
-            ChargeTrend.Unknown => null,
-            _ => solar,
+            ChargeTrend.Discharging => (solar - backupLoad, false),
+            ChargeTrend.Unknown => (null, null),
+            _ => (solar, true), // consuming without discharging: the grid powers the socket
         };
     }
 

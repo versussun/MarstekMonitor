@@ -18,13 +18,16 @@ internal sealed class Strings
     /// <summary>(remaining, rated, unit) → "4454 of 5120 Wh".</summary>
     public required Func<string, string, string, string> EnergyOf { get; init; }
 
-    /// <summary>Display label for the charging power (what goes into the battery).</summary>
+    /// <summary>Display label for everything coming into the station (grid, solar).</summary>
     public required string Input { get; init; }
 
     /// <summary>Display label for the consumption (what the battery powers).</summary>
     public required string Output { get; init; }
 
-    /// <summary>(consumption, charging) → the power line of the tray tooltip.</summary>
+    /// <summary>Shown instead of "idle" when the station runs on grid power.</summary>
+    public required string OnGridPower { get; init; }
+
+    /// <summary>(input, output) → the power line of the tray tooltip.</summary>
     public required Func<string, string, string> TooltipPowers { get; init; }
 
     // Time estimate; the argument is a duration formatted with the strings below

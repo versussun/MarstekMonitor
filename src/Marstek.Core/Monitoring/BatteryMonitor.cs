@@ -114,7 +114,7 @@ public sealed class BatteryMonitor : IAsyncDisposable
 
             // With power data the direction is known at once; the Wh trend is only the fallback.
             if (_estimator.Update(state, settings.DischargeDepthPercent) is { } reading)
-                state = state with { Trend = reading.Trend, Estimate = reading.Estimate };
+                state = state with { Trend = reading.Trend, Estimate = reading.Estimate, GridPresent = reading.GridPresent };
 
             Publish(state);
         }

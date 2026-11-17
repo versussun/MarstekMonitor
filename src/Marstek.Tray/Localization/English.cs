@@ -13,7 +13,8 @@ internal static class English
         EnergyOf = (remaining, rated, unit) => $"{remaining} of {rated} {unit}",
         Input = "Input",
         Output = "Output",
-        TooltipPowers = (consumption, charging) => $"Consumption {consumption} · charging {charging}",
+        OnGridPower = "on grid power",
+        TooltipPowers = (input, output) => $"Input {input} · output {output}",
 
         TimeLeft = duration => $"≈ {duration} left",
         TimeToFull = duration => $"Full in ≈ {duration}",

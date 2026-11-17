@@ -23,6 +23,7 @@ public class RuntimeEstimatorTests
         var reading = new RuntimeEstimator().Update(State(4454, offGrid: 173, grid: 0, ChargeTrend.Discharging), DefaultDod);
 
         Assert.Equal(ChargeTrend.Discharging, reading?.Trend);
+        Assert.False(reading?.GridPresent);
         Assert.Equal(EstimateKind.UntilEmpty, reading?.Estimate?.Kind);
         // (4454 − 12 % of 5120) / 173 W ≈ 22.2 h
         Assert.Equal((4454 - 614.4) / 173, reading!.Estimate!.Time.TotalHours, precision: 3);
@@ -35,6 +36,7 @@ public class RuntimeEstimatorTests
         var reading = new RuntimeEstimator().Update(State(5120, offGrid: 157, grid: 0, ChargeTrend.Idle), DefaultDod);
 
         Assert.Equal(ChargeTrend.Idle, reading?.Trend);
+        Assert.True(reading?.GridPresent);
         Assert.Null(reading?.Estimate);
     }
 
@@ -44,6 +46,7 @@ public class RuntimeEstimatorTests
         var reading = new RuntimeEstimator().Update(State(5120, offGrid: 157, grid: 0, ChargeTrend.Unknown), DefaultDod);
 
         Assert.Equal(ChargeTrend.Unknown, reading?.Trend);
+        Assert.Null(reading?.GridPresent);
         Assert.Null(reading?.Estimate);
     }
 
@@ -54,6 +57,7 @@ public class RuntimeEstimatorTests
         var reading = new RuntimeEstimator().Update(State(2150, offGrid: 150, grid: -1483, ChargeTrend.Discharging), DefaultDod);
 
         Assert.Equal(ChargeTrend.Charging, reading?.Trend);
+        Assert.True(reading?.GridPresent);
         Assert.Equal(EstimateKind.UntilFull, reading?.Estimate?.Kind);
         Assert.Equal(1483, reading!.Estimate!.PowerW, precision: 3);
         Assert.Equal((5120 - 2150) / 1483.0, reading.Estimate.Time.TotalHours, precision: 3);

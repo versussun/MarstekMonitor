@@ -9,9 +9,11 @@ local network and only reads data — it never changes modes, DOD or any other b
 - The window and the exe have a static "M" icon; only the tray icon shows the charge.
 - The tray icon is a battery outline with the percentage inside: green ≥ 50 %, amber < 50 %, gray when offline;
   at or below the warning threshold the whole battery turns red. Colors adapt to a light or dark taskbar.
-- Current consumption and charging power (W) in the window and the tooltip:
-  consumption is the load on the backup (off-grid) socket plus power the battery feeds into the house,
-  charging power is what the battery takes from the grid (plus solar, if it has a panel input).
+- Input and output power (W) in the window and the tooltip. Output is the load on the backup (off-grid) socket
+  plus power the battery feeds into the house. Input is everything coming in: grid power for charging, solar,
+  and — when the station runs on grid power — the backup socket load the grid powers directly, so
+  input − output is what goes into the battery. When the socket draws power but the battery doesn't go down,
+  the app concludes the grid is on and shows "on grid power".
 - Time estimate: how long the battery will last at the current load, or how long until it is full
   while charging. It is based on the current power (smoothed over a few polls) and counts down to the
   discharge limit: set "Discharge depth (DOD)" to the same value as in the Marstek app (88 % by default,
