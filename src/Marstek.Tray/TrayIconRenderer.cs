@@ -17,11 +17,11 @@ internal static class TrayIconRenderer
 
     private sealed record Palette(Color Good, Color Medium, Color Low, Color Unknown, Color FullOnGrid);
 
-    // Windows does not recolor icons for the taskbar theme, hence two palettes.
-    // Blue: fully charged and running on grid power — nothing to worry about.
-    private static readonly Palette OnDarkTaskbar = new(Rgb(0x4ADE80), Rgb(0xFBBF24), Rgb(0xF87171), Rgb(0xA1A1AA), Rgb(0x60A5FA));
-    private static readonly Palette OnLightTaskbar = new(Rgb(0x15803D), Rgb(0xB45309), Rgb(0xB91C1C), Rgb(0x52525B), Rgb(0x1D4ED8));
-    private static readonly Color AlertFill = Rgb(0xDC2626);
+    // Battery fill: light enough for black digits. Blue — fully charged and running on grid power.
+    private static readonly Palette Fill = new(Rgb(0x4ADE80), Rgb(0xFBBF24), Rgb(0xF87171), Rgb(0xA1A1AA), Rgb(0x60A5FA));
+
+    // Windows does not recolor icons for the taskbar theme: on a light taskbar the battery gets a darker edge.
+    private static readonly Palette EdgeOnLightTaskbar = new(Rgb(0x15803D), Rgb(0xB45309), Rgb(0xB91C1C), Rgb(0x52525B), Rgb(0x1D4ED8));
 
     private static readonly Lazy<FontFamily> RegularFamily = new(() => FindFamily("Segoe UI"));
     private static readonly Lazy<FontFamily> CondensedFamily = new(() =>
@@ -51,9 +51,8 @@ internal static class TrayIconRenderer
 
     public static Bitmap RenderBitmap(MonitorState state, int lowPercent, int size, bool lightTaskbar)
     {
-        var palette = lightTaskbar ? OnLightTaskbar : OnDarkTaskbar;
         var level = GetLevel(state, lowPercent);
-        var color = level switch
+        Color Pick(Palette palette) => level switch
         {
             Level.Good => palette.Good,
             Level.Medium => palette.Medium,
@@ -61,7 +60,11 @@ internal static class TrayIconRenderer
             Level.FullOnGrid => palette.FullOnGrid,
             _ => palette.Unknown,
         };
-        var alert = level == Level.Low;
+
+        // A solid battery in the level color with black digits. The fill uses the light shades so black
+        // stays readable; on a light taskbar a darker edge keeps the light battery from blending in.
+        var fill = Pick(Fill);
+        var edge = lightTaskbar ? Pick(EdgeOnLightTaskbar) : fill;
 
         var bitmap = new Bitmap(size, size, PixelFormat.Format32bppArgb);
         using var g = Graphics.FromImage(bitmap);
@@ -72,40 +75,32 @@ internal static class TrayIconRenderer
 
         var geometry = BatteryGeometry.For(size);
 
-        using (var nubBrush = new SolidBrush(alert ? AlertFill : color))
+        using (var nubBrush = new SolidBrush(edge))
         using (var nubPath = RoundedRect(geometry.Nub, geometry.Nub.Width / 2))
         {
             g.FillPath(nubBrush, nubPath);
         }
 
-        var label = Label(state);
-
-        if (alert)
+        using (var bodyPath = RoundedRect(geometry.Body, geometry.Radius))
+        using (var bodyBrush = new SolidBrush(fill))
         {
-            // Low charge: a solid red battery with a white number — visible from afar.
-            using var bodyPath = RoundedRect(geometry.Body, geometry.Radius);
-            using var fill = new SolidBrush(AlertFill);
-            g.FillPath(fill, bodyPath);
-            DrawFittedText(g, label, geometry.TextArea, Color.White);
-            return bitmap;
+            g.FillPath(bodyBrush, bodyPath);
         }
 
-        using (var outlinePath = RoundedRect(geometry.Outline, geometry.Radius - geometry.Stroke / 2))
-        using (var pen = new Pen(color, geometry.Stroke))
+        if (lightTaskbar)
         {
+            var width = Math.Max(1, geometry.Stroke / 2);
+            using var outlinePath = RoundedRect(RectangleF.Inflate(geometry.Body, -width / 2, -width / 2), geometry.Radius - width / 2);
+            using var pen = new Pen(edge, width);
             g.DrawPath(pen, outlinePath);
         }
 
-        if (label == "100" && size < 20)
-        {
-            // "100" is unreadable at 16 px — a full battery is clearer.
-            using var interiorPath = RoundedRect(RectangleF.Inflate(geometry.Interior, -1, -1), 0);
-            using var fill = new SolidBrush(color);
-            g.FillPath(fill, interiorPath);
-            return bitmap;
-        }
+        var label = Label(state);
 
-        DrawFittedText(g, label, geometry.TextArea, color);
+        // "100" is unreadable at 16 px — a full solid battery says it better.
+        if (!(label == "100" && size < 20))
+            DrawFittedText(g, label, geometry.TextArea, Color.Black);
+
         return bitmap;
     }
 
