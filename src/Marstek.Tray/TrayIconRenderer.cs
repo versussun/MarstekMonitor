@@ -25,6 +25,7 @@ internal static class TrayIconRenderer
 
     // Lightning bolt inside a charging battery, under the digits.
     private static readonly Color BoltColor = Rgb(0xFEF08A);
+    private static readonly Color BoltEdgeColor = Rgb(0xC2410C);
 
     private static readonly Lazy<FontFamily> RegularFamily = new(() => FindFamily("Segoe UI"));
     private static readonly Lazy<FontFamily> CondensedFamily = new(() =>
@@ -134,8 +135,8 @@ internal static class TrayIconRenderer
             At(0.32f, 1f), At(0.92f, 0.42f), At(0.56f, 0.42f),
         });
 
-        // A thin dark edge separates the light bolt from the battery fill and from a light taskbar.
-        using var edge = new Pen(Color.FromArgb(140, 0, 0, 0), Math.Max(1f, size / 16f)) { LineJoin = LineJoin.Round };
+        // A dark orange edge separates the light bolt from the battery fill and from a light taskbar.
+        using var edge = new Pen(BoltEdgeColor, Math.Max(1f, size / 16f)) { LineJoin = LineJoin.Round };
         g.DrawPath(edge, path);
         using var brush = new SolidBrush(BoltColor);
         g.FillPath(brush, path);
