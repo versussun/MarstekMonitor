@@ -26,6 +26,8 @@ internal static class PreviewRenderer
         ("5", Estimated(Online(5, 256, ChargeTrend.Discharging) with { OffGridPowerW = 90, GridPowerW = 0, PvPowerW = 0 })),
         ("offline", Online(63, 3225, ChargeTrend.Unknown) with { Connection = ConnectionStatus.Offline }),
         ("none", MonitorState.NotConfigured),
+        ("75 charging", Estimated(Online(75, 3840, ChargeTrend.Charging) with { OffGridPowerW = 150, GridPowerW = -1483, PvPowerW = 0 })),
+        ("100 charging", Estimated(Online(99.6, 5100, ChargeTrend.Charging) with { OffGridPowerW = 0, GridPowerW = -200, PvPowerW = 0 })),
     ];
 
     public static void Render(string directory)

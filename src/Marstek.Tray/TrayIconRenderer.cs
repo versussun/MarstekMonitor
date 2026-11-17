@@ -23,6 +23,9 @@ internal static class TrayIconRenderer
     // Windows does not recolor icons for the taskbar theme: on a light taskbar the battery gets a darker edge.
     private static readonly Palette EdgeOnLightTaskbar = new(Rgb(0x15803D), Rgb(0xB45309), Rgb(0xB91C1C), Rgb(0x52525B), Rgb(0x1D4ED8));
 
+    // Lightning bolt inside a charging battery, under the digits.
+    private static readonly Color BoltColor = Rgb(0xFEF08A);
+
     private static readonly Lazy<FontFamily> RegularFamily = new(() => FindFamily("Segoe UI"));
     private static readonly Lazy<FontFamily> CondensedFamily = new(() =>
         FindFamily("Bahnschrift SemiBold Condensed", "Bahnschrift Condensed", "Bahnschrift SemiBold SemiConden", "Segoe UI"));
@@ -32,7 +35,7 @@ internal static class TrayIconRenderer
 
     /// <summary>Appearance key: if it hasn't changed, the icon doesn't need redrawing.</summary>
     public static string Key(MonitorState state, int lowPercent, int size, bool lightTaskbar) =>
-        $"{Label(state)}|{GetLevel(state, lowPercent)}|{size}|{lightTaskbar}";
+        $"{Label(state)}|{GetLevel(state, lowPercent)}|{IsCharging(state)}|{size}|{lightTaskbar}";
 
     public static Icon RenderIcon(MonitorState state, int lowPercent, int size, bool lightTaskbar)
     {
@@ -73,6 +76,7 @@ internal static class TrayIconRenderer
         g.TextRenderingHint = TextRenderingHint.AntiAliasGridFit;
         g.Clear(Color.Transparent);
 
+        var charging = IsCharging(state);
         var geometry = BatteryGeometry.For(size);
 
         using (var nubBrush = new SolidBrush(edge))
@@ -95,6 +99,15 @@ internal static class TrayIconRenderer
             g.DrawPath(pen, outlinePath);
         }
 
+        // Charging: a light yellow lightning bolt in front of the battery, the full height of the icon
+        // (it sticks out past the battery's edges), with the digits on top of it.
+        if (charging)
+        {
+            var boltWidth = size * 0.62f;
+            var center = geometry.Body.X + geometry.Body.Width / 2;
+            DrawBolt(g, new RectangleF(center - boltWidth / 2, 0, boltWidth, size), size);
+        }
+
         var label = Label(state);
 
         // "100" is unreadable at 16 px — a full solid battery says it better.
@@ -102,6 +115,28 @@ internal static class TrayIconRenderer
             DrawFittedText(g, label, geometry.TextArea, Color.Black);
 
         return bitmap;
+    }
+
+    private static bool IsCharging(MonitorState state) =>
+        state.Connection == ConnectionStatus.Online && state.Trend == ChargeTrend.Charging;
+
+    /// <summary>A lightning bolt filling the given rectangle.</summary>
+    private static void DrawBolt(Graphics g, RectangleF area, int size)
+    {
+        PointF At(float fx, float fy) => new(area.X + fx * area.Width, area.Y + fy * area.Height);
+
+        using var path = new GraphicsPath();
+        path.AddPolygon(new[]
+        {
+            At(0.68f, 0f), At(0.08f, 0.58f), At(0.44f, 0.58f),
+            At(0.32f, 1f), At(0.92f, 0.42f), At(0.56f, 0.42f),
+        });
+
+        // A thin dark edge separates the light bolt from the battery fill and from a light taskbar.
+        using var edge = new Pen(Color.FromArgb(140, 0, 0, 0), Math.Max(1f, size / 16f)) { LineJoin = LineJoin.Round };
+        g.DrawPath(edge, path);
+        using var brush = new SolidBrush(BoltColor);
+        g.FillPath(brush, path);
     }
 
     private static string Label(MonitorState state) =>
@@ -160,16 +195,17 @@ internal static class TrayIconRenderer
             var bodyHeight = MathF.Round(size * 0.72f);
             if ((size - (int)bodyHeight) % 2 != 0) bodyHeight -= 1;
             var nubHeight = MathF.Round(size * 0.375f);
-            if ((size - (int)nubHeight) % 2 != 0) nubHeight -= 1;
+            if (((int)bodyHeight - (int)nubHeight) % 2 != 0) nubHeight -= 1;
 
-            var body = new RectangleF(0, (size - bodyHeight) / 2, size - nubWidth, bodyHeight);
+            var bodyTop = (size - bodyHeight) / 2;
+            var body = new RectangleF(0, bodyTop, size - nubWidth, bodyHeight);
             var outline = RectangleF.Inflate(body, -stroke / 2, -stroke / 2);
             var interior = RectangleF.Inflate(body, -stroke, -stroke);
             // At 16 px every pixel counts: the digits almost touch the outline.
             var textArea = size >= 20
                 ? RectangleF.Inflate(interior, -1f, -1f)
                 : RectangleF.Inflate(interior, 0f, -0.5f);
-            var nub = new RectangleF(body.Right - stroke / 2, (size - nubHeight) / 2, nubWidth + stroke / 2, nubHeight);
+            var nub = new RectangleF(body.Right - stroke / 2, bodyTop + (bodyHeight - nubHeight) / 2, nubWidth + stroke / 2, nubHeight);
             var radius = Math.Max(1.5f, size * 0.14f);
 
             return new BatteryGeometry(body, outline, interior, textArea, nub, stroke, radius);
