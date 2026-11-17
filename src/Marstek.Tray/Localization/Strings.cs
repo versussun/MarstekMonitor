@@ -18,8 +18,11 @@ internal sealed class Strings
     /// <summary>(remaining, rated, unit) → "4454 of 5120 Wh".</summary>
     public required Func<string, string, string, string> EnergyOf { get; init; }
 
-    public required string Consumption { get; init; }
-    public required string ChargingPower { get; init; }
+    /// <summary>Display label for the charging power (what goes into the battery).</summary>
+    public required string Input { get; init; }
+
+    /// <summary>Display label for the consumption (what the battery powers).</summary>
+    public required string Output { get; init; }
 
     /// <summary>(consumption, charging) → the power line of the tray tooltip.</summary>
     public required Func<string, string, string> TooltipPowers { get; init; }

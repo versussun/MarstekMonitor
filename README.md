@@ -19,7 +19,10 @@ local network and only reads data — it never changes modes, DOD or any other b
 - Hover tooltip: percentage, charging/discharging, time estimate, Wh, temperature, power.
 - Windows notifications: low charge, critical charge, connection lost for more than 5 minutes.
   Each fires once and fires again only after the charge rises 5 % above the threshold.
-- A window with status and settings; the close button hides it to the tray, quit with "Exit" in the icon menu.
+- A window styled like the display of a portable power station: a ring of segments filled to the charge level
+  (the next segment blinks while charging), input power on the left, output on the right, time left or time to full
+  on top. Settings fold away below it (open on first run). The close button hides the window to the tray;
+  quit with "Exit" in the icon menu.
 - Start with Windows (checkbox in the window or in the icon menu).
 - Finds the battery on the network by itself on first run.
 - Interface in English and Ukrainian. By default it follows the Windows display language

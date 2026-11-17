@@ -11,8 +11,8 @@ internal static class English
         Discharging = "discharging",
         Idle = "idle",
         EnergyOf = (remaining, rated, unit) => $"{remaining} of {rated} {unit}",
-        Consumption = "Consumption",
-        ChargingPower = "Charging power",
+        Input = "Input",
+        Output = "Output",
         TooltipPowers = (consumption, charging) => $"Consumption {consumption} · charging {charging}",
 
         TimeLeft = duration => $"≈ {duration} left",

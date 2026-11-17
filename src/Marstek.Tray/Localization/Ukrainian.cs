@@ -11,8 +11,8 @@ internal static class Ukrainian
         Discharging = "розряджається",
         Idle = "простоює",
         EnergyOf = (remaining, rated, unit) => $"{remaining} з {rated} {unit}",
-        Consumption = "Споживання",
-        ChargingPower = "Потужність заряду",
+        Input = "Вхід",
+        Output = "Вихід",
         TooltipPowers = (consumption, charging) => $"Споживання {consumption} · заряд {charging}",
 
         TimeLeft = duration => $"Вистачить на ≈ {duration}",

@@ -1,4 +1,5 @@
 using System.ComponentModel;
+using System.Globalization;
 using System.Net;
 using System.Net.Sockets;
 using System.Windows;
@@ -12,11 +13,12 @@ namespace Marstek.Tray;
 
 public partial class MainWindow : Window
 {
-    private static readonly Brush GreenBrush = Frozen(Color.FromRgb(22, 163, 74));
-    private static readonly Brush AmberBrush = Frozen(Color.FromRgb(217, 119, 6));
-    private static readonly Brush RedBrush = Frozen(Color.FromRgb(220, 38, 38));
-    private static readonly Brush GrayBrush = Frozen(Color.FromRgb(107, 114, 128));
-    private static readonly Brush ErrorBrush = RedBrush;
+    // Level colors for the always-dark display
+    private static readonly Brush GreenBrush = Frozen(Color.FromRgb(34, 197, 94));
+    private static readonly Brush AmberBrush = Frozen(Color.FromRgb(245, 158, 11));
+    private static readonly Brush RedBrush = Frozen(Color.FromRgb(239, 68, 68));
+    private static readonly Brush GrayBrush = Frozen(Color.FromRgb(75, 85, 99));
+    private static readonly Brush ErrorBrush = Frozen(Color.FromRgb(220, 38, 38));
 
     /// <summary>An item of the language list; Code null — same as Windows.</summary>
     private sealed record LanguageOption(string? Code, string Name);
@@ -26,6 +28,7 @@ public partial class MainWindow : Window
     public MainWindow()
     {
         InitializeComponent();
+        SettingsExpander.IsExpanded = string.IsNullOrEmpty(App.Current.Settings.DeviceIp);
         ApplyTexts();
         LoadSettings(App.Current.Settings);
         ShowState(App.Current.State);
@@ -55,28 +58,47 @@ public partial class MainWindow : Window
 
     public void ShowState(MonitorState state)
     {
-        SocText.Text = StateText.Soc(state);
-        SocText.Opacity = state.Connection == ConnectionStatus.Online ? 1 : 0.55;
-        TrendText.Text = Capitalize(StateText.Trend(state.Trend));
-        EnergyText.Text = StateText.Energy(state);
-        EstimateText.Text = StateText.Estimate(state);
-        EstimateText.Visibility = EstimateText.Text.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
-        StatusText.Text = StateText.Connection(state);
-        SocBar.Value = state.Soc ?? 0;
-        SocBar.Foreground = LevelBrush(state, App.Current.Settings.LowPercent);
+        var online = state.Connection == ConnectionStatus.Online;
 
-        ConsumptionText.Text = StateText.Power(state.ConsumptionW);
-        ChargeText.Text = StateText.Power(state.ChargeInputW);
-        PowerPanel.Opacity = state.Connection == ConnectionStatus.Online ? 1 : 0.55;
+        SocText.Text = state.Soc is { } soc ? $"{soc:0}" : "—";
+        PercentText.Visibility = state.Soc is null ? Visibility.Collapsed : Visibility.Visible;
+        SocText.Opacity = online ? 1 : 0.55;
+        TrendText.Text = Capitalize(StateText.Trend(state.Trend));
+
+        Ring.Value = state.Soc ?? 0;
+        Ring.Fill = LevelBrush(state, App.Current.Settings.LowPercent);
+        Ring.IsCharging = online && state.Trend == ChargeTrend.Charging;
+
+        EstimateText.Text = StateText.Estimate(state);
+        EstimateText.Visibility = EstimateText.Text.Length > 0 ? Visibility.Visible : Visibility.Hidden;
+        EnergyText.Text = StateText.Energy(state);
+        StatusText.Text = StateText.Connection(state);
+
+        // Input — what charges the battery, output — what it powers; lit up while power flows.
+        InputText.Text = StateText.Power(state.ChargeInputW);
+        OutputText.Text = StateText.Power(state.ConsumptionW);
+        var inputActive = online && state.ChargeInputW > 0;
+        var outputActive = online && state.ConsumptionW > 0;
+        InputText.Foreground = inputActive ? GreenBrush : DisplayText;
+        InputArrow.Stroke = inputActive ? GreenBrush : DisplayDim;
+        OutputArrow.Stroke = outputActive ? DisplayText : DisplayDim;
+        InputPanel.Opacity = OutputPanel.Opacity = online ? 1 : 0.55;
     }
 
+    private Brush DisplayText => (Brush)FindResource("DisplayText");
+    private Brush DisplayDim => (Brush)FindResource("DisplayDim");
+
     /// <summary>Battery search on first run: if exactly one is found, save it right away.</summary>
-    public async void StartDiscovery() => await DiscoverAsync(saveIfSingle: true);
+    public async void StartDiscovery()
+    {
+        SettingsExpander.IsExpanded = true;
+        await DiscoverAsync(saveIfSingle: true);
+    }
 
     private void ApplyTexts()
     {
-        ConsumptionLabel.Text = T.Consumption;
-        ChargingPowerLabel.Text = T.ChargingPower;
+        InputLabel.Text = T.Input.ToUpper(CultureInfo.CurrentCulture);
+        OutputLabel.Text = T.Output.ToUpper(CultureInfo.CurrentCulture);
         SettingsHeader.Text = T.Settings;
         IpLabel.Text = T.BatteryIp;
         FindButton.Content = T.Find;

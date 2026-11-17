@@ -45,6 +45,7 @@ internal static class PreviewRenderer
             RenderWindow(Path.Combine(directory, $"window-charging{suffix}.png"), Samples[3].State);
             RenderWindow(Path.Combine(directory, $"window-offline{suffix}.png"), Samples[6].State);
             RenderWindow(Path.Combine(directory, $"window-low{suffix}.png"), Samples[4].State);
+            RenderWindow(Path.Combine(directory, $"window-settings{suffix}.png"), Samples[2].State, settingsOpen: true);
             WriteTexts(Path.Combine(directory, $"texts-{language.Code}.txt"));
         }
 
@@ -139,7 +140,21 @@ internal static class PreviewRenderer
         sheet.Save(path, Drawing.Imaging.ImageFormat.Png);
     }
 
-    private static void RenderWindow(string path, MonitorState state, Action? whileOpen = null)
+    /// <summary>Keeps the UI thread processing (layout, animations, timers) for a while.</summary>
+    private static void Wait(TimeSpan time)
+    {
+        var frame = new System.Windows.Threading.DispatcherFrame();
+        var timer = new System.Windows.Threading.DispatcherTimer { Interval = time };
+        timer.Tick += (_, _) =>
+        {
+            timer.Stop();
+            frame.Continue = false;
+        };
+        timer.Start();
+        System.Windows.Threading.Dispatcher.PushFrame(frame);
+    }
+
+    private static void RenderWindow(string path, MonitorState state, bool settingsOpen = false, Action? whileOpen = null)
     {
         var window = new MainWindow
         {
@@ -149,9 +164,11 @@ internal static class PreviewRenderer
             ShowInTaskbar = false,
             WindowStartupLocation = WindowStartupLocation.Manual,
         };
+        window.SettingsExpander.IsExpanded = settingsOpen; // before Show: collapsing later is animated
         window.Show();
         window.ShowState(state);
         whileOpen?.Invoke();
+        Wait(TimeSpan.FromMilliseconds(600)); // let theme animations (the settings expander) finish
         window.UpdateLayout();
 
         var content = (FrameworkElement)window.Content;
