@@ -29,7 +29,7 @@ public partial class MainWindow : Window
         };
     }
 
-    /// <summary>Крестик прячет окно в трей; приложение закрывается через меню значка.</summary>
+    /// <summary>The close button hides the window to the tray; the app exits from the icon menu.</summary>
     protected override void OnClosing(CancelEventArgs e)
     {
         if (!App.Current.IsExiting)
@@ -50,9 +50,13 @@ public partial class MainWindow : Window
         StatusText.Text = StateText.Connection(state);
         SocBar.Value = state.Soc ?? 0;
         SocBar.Foreground = LevelBrush(state, App.Current.Settings.LowPercent);
+
+        ConsumptionText.Text = StateText.Power(state.ConsumptionW);
+        ChargeText.Text = StateText.Power(state.ChargeInputW);
+        PowerPanel.Opacity = state.Connection == ConnectionStatus.Online ? 1 : 0.55;
     }
 
-    /// <summary>Поиск батареи при первом запуске: если найдена одна — сразу сохраняем.</summary>
+    /// <summary>Battery search on first run: if exactly one is found, save it right away.</summary>
     public async void StartDiscovery() => await DiscoverAsync(saveIfSingle: true);
 
     private async void FindButton_Click(object sender, RoutedEventArgs e) => await DiscoverAsync(saveIfSingle: false);
@@ -67,7 +71,7 @@ public partial class MainWindow : Window
         }
         catch (Exception ex)
         {
-            ShowMessage($"Не удалось изменить автозапуск: {ex.Message}", isError: true);
+            ShowMessage($"Could not change autostart: {ex.Message}", isError: true);
             AutoStartBox.IsChecked = AutoStart.IsEnabled;
         }
     }
@@ -75,7 +79,7 @@ public partial class MainWindow : Window
     private async Task DiscoverAsync(bool saveIfSingle)
     {
         FindButton.IsEnabled = false;
-        ShowDiscovery("Ищу батарею в сети…");
+        ShowDiscovery("Searching for the battery on the network…");
         try
         {
             var port = int.TryParse(PortBox.Text, out var p) ? p : 30000;
@@ -83,20 +87,20 @@ public partial class MainWindow : Window
 
             if (devices.Count == 0)
             {
-                ShowDiscovery("Батарея не найдена. Введите IP вручную — он есть в роутере или приложении Marstek.");
+                ShowDiscovery("Battery not found. Enter its IP manually — you can find it in your router or the Marstek app.");
                 return;
             }
 
             IpBox.Text = devices[0].Address.ToString();
             var names = string.Join(", ", devices.Select(d => $"{d.Info?.Model ?? "Marstek"} ({d.Address})"));
-            ShowDiscovery(devices.Count == 1 ? $"Найдена {names}." : $"Найдено несколько: {names}. Выбрана первая.");
+            ShowDiscovery(devices.Count == 1 ? $"Found {names}." : $"Found several: {names}. The first one is selected.");
 
             if (saveIfSingle && devices.Count == 1)
                 await SaveAsync();
         }
         catch (Exception ex)
         {
-            ShowDiscovery($"Поиск не удался: {ex.Message}");
+            ShowDiscovery($"Search failed: {ex.Message}");
         }
         finally
         {
@@ -116,11 +120,11 @@ public partial class MainWindow : Window
         try
         {
             await App.Current.ApplySettingsAsync(settings);
-            ShowMessage("Сохранено", isError: false);
+            ShowMessage("Saved", isError: false);
         }
         catch (Exception ex)
         {
-            ShowMessage($"Не удалось сохранить: {ex.Message}", isError: true);
+            ShowMessage($"Could not save: {ex.Message}", isError: true);
         }
         finally
         {
@@ -144,27 +148,27 @@ public partial class MainWindow : Window
 
         if (!IPAddress.TryParse(IpBox.Text.Trim(), out var ip) || ip.AddressFamily != AddressFamily.InterNetwork)
         {
-            error = "Введите IP батареи, например 192.168.1.63";
+            error = "Enter the battery IP, e.g. 192.168.1.63";
             return false;
         }
         if (!TryReadInt(PortBox, 1, 65535, out var port))
         {
-            error = "Порт — число от 1 до 65535";
+            error = "Port must be a number from 1 to 65535";
             return false;
         }
         if (!TryReadInt(IntervalBox, AppSettings.MinIntervalSeconds, 3600, out var interval))
         {
-            error = $"Опрос — от {AppSettings.MinIntervalSeconds} до 3600 секунд (чаще батарея не справляется)";
+            error = $"Poll interval must be {AppSettings.MinIntervalSeconds}–3600 seconds (the battery can't keep up with faster polling)";
             return false;
         }
         if (!TryReadInt(LowBox, 0, 95, out var low) || !TryReadInt(CriticalBox, 0, 95, out var critical))
         {
-            error = "Пороги — от 0 до 95 % (0 — выключено)";
+            error = "Thresholds must be 0–95 % (0 — disabled)";
             return false;
         }
         if (low > 0 && critical > 0 && critical >= low)
         {
-            error = "Критический уровень должен быть ниже порога предупреждения";
+            error = "The critical level must be below the warning threshold";
             return false;
         }
 
@@ -188,7 +192,7 @@ public partial class MainWindow : Window
         if (isError)
             MessageText.Foreground = ErrorBrush;
         else
-            MessageText.ClearValue(TextBlock.ForegroundProperty); // цвет текста из темы (светлой или тёмной)
+            MessageText.ClearValue(TextBlock.ForegroundProperty); // text color from the theme (light or dark)
     }
 
     private void ShowDiscovery(string text)

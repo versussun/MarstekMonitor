@@ -1,6 +1,6 @@
 namespace Marstek.Core.Tests;
 
-/// <summary>Ответы записаны с реальной Venus E 3.0 (FW 150) командой marstek probe.</summary>
+/// <summary>Replies recorded from a real Venus E 3.0 (FW 150) with marstek probe.</summary>
 public class ResponseParsingTests
 {
     private const string RealBatStatus = """
@@ -50,6 +50,23 @@ public class ResponseParsingTests
 
         Assert.Equal(100, status.Soc);
         Assert.Null(status.BatteryPowerW);
+    }
+
+    [Fact]
+    public void Real_es_status_during_outage_reports_backup_load()
+    {
+        // Recorded on 2026-11-17: grid is down, the battery powers the backup socket.
+        const string raw = """
+            {"id":6981,"src":"VenusE 3.0-ccc837b32990","result":{"id":0,"bat_soc":99,"bat_cap":5120,
+            "pv_power":0,"ongrid_power":0,"offgrid_power":173,"total_pv_energy":0,
+            "total_grid_output_energy":0,"total_grid_input_energy":17577,"total_load_energy":0}}
+            """;
+
+        var status = MarstekResponse.Parse<EsStatus>(raw);
+
+        Assert.Equal(173, status.OffGridPowerW);
+        Assert.Equal(0, status.OnGridPowerW);
+        Assert.Equal(0, status.PvPowerW);
     }
 
     [Fact]

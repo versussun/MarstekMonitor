@@ -1,11 +1,11 @@
 namespace Marstek.Core.Monitoring;
 
 /// <summary>
-/// Определяет, заряжается батарея или разряжается, по изменению оставшихся Wh.
-/// Нужен потому, что прошивка Venus E V3 (150) не отдаёт bat_power.
+/// Determines whether the battery is charging or discharging from changes in remaining Wh.
+/// Needed because Venus E V3 firmware 150 does not report bat_power.
 /// </summary>
-/// <param name="minDeltaWh">Изменение, которое считаем реальным, а не шумом.</param>
-/// <param name="idleAfter">Через сколько без изменений считаем, что батарея простаивает.</param>
+/// <param name="minDeltaWh">A change considered real rather than noise.</param>
+/// <param name="idleAfter">How long without changes before the battery is considered idle.</param>
 public sealed class TrendTracker(double minDeltaWh = 5, TimeSpan? idleAfter = null)
 {
     private readonly TimeSpan _idleAfter = idleAfter ?? TimeSpan.FromMinutes(10);
@@ -26,8 +26,8 @@ public sealed class TrendTracker(double minDeltaWh = 5, TimeSpan? idleAfter = nu
             return Trend;
         }
 
-        // Точка отсчёта сдвигается только при заметном изменении,
-        // поэтому медленный разряд накапливается за несколько опросов и всё равно будет замечен.
+        // The reference point only moves on a noticeable change,
+        // so a slow discharge accumulates over several polls and is still detected.
         var delta = wh - reference;
         if (Math.Abs(delta) >= minDeltaWh)
         {

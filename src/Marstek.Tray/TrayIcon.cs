@@ -5,7 +5,7 @@ using Microsoft.Win32;
 
 namespace Marstek.Tray;
 
-/// <summary>Значок в трее: процент заряда, подсказка, меню и уведомления.</summary>
+/// <summary>Tray icon: charge percentage, tooltip, menu and notifications.</summary>
 internal sealed class TrayIcon : IDisposable
 {
     private readonly NotifyIcon _notifyIcon;
@@ -25,18 +25,18 @@ internal sealed class TrayIcon : IDisposable
 
         var menu = new ContextMenuStrip();
 
-        var open = new ToolStripMenuItem("Открыть", null, (_, _) => OpenRequested?.Invoke());
+        var open = new ToolStripMenuItem("Open", null, (_, _) => OpenRequested?.Invoke());
         open.Font = new Font(open.Font, FontStyle.Bold);
         menu.Items.Add(open);
-        menu.Items.Add("Обновить сейчас", null, (_, _) => RefreshRequested?.Invoke());
+        menu.Items.Add("Refresh now", null, (_, _) => RefreshRequested?.Invoke());
         menu.Items.Add(new ToolStripSeparator());
 
-        _autoStartItem = new ToolStripMenuItem("Запускать вместе с Windows") { CheckOnClick = true };
+        _autoStartItem = new ToolStripMenuItem("Start with Windows") { CheckOnClick = true };
         _autoStartItem.Click += (_, _) => AutoStart.SetEnabled(_autoStartItem.Checked);
         menu.Items.Add(_autoStartItem);
 
         menu.Items.Add(new ToolStripSeparator());
-        menu.Items.Add("Выход", null, (_, _) => ExitRequested?.Invoke());
+        menu.Items.Add("Exit", null, (_, _) => ExitRequested?.Invoke());
         menu.Opening += (_, _) => _autoStartItem.Checked = AutoStart.IsEnabled;
 
         _notifyIcon = new NotifyIcon { ContextMenuStrip = menu };
@@ -49,7 +49,7 @@ internal sealed class TrayIcon : IDisposable
         Update(initialState, lowPercent);
         _notifyIcon.Visible = true;
 
-        // Смена темы панели задач или масштаба экрана — перерисовать значок.
+        // Taskbar theme or display scale changed — redraw the icon.
         SystemEvents.UserPreferenceChanged += OnSystemChanged;
         SystemEvents.DisplaySettingsChanged += OnSystemChanged;
     }
@@ -87,7 +87,7 @@ internal sealed class TrayIcon : IDisposable
 
     private void OnSystemChanged(object? sender, EventArgs e)
     {
-        // SystemEvents может прийти с другого потока — обновляем значок в UI-потоке.
+        // SystemEvents may fire on another thread — update the icon on the UI thread.
         if (_uiContext is not null)
             _uiContext.Post(_ => Update(_lastState, _lastLowPercent), null);
         else

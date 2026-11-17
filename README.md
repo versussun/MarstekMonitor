@@ -1,24 +1,27 @@
 # MarstekMonitor
 
-Показывает заряд батареи Marstek (проверено на Venus E 3.0, прошивка 150) в трее Windows
-и предупреждает, когда заряд опускается ниже порога. Работает через Local API по локальной сети,
-только читает данные — режимы, DOD и прочие настройки батареи не меняет.
+Shows the charge of a Marstek battery (tested on a Venus E 3.0, firmware 150) in the Windows system tray
+and warns you when the charge drops below a threshold. It talks to the battery over the Local API on your
+local network and only reads data — it never changes modes, DOD or any other battery settings.
 
-## Что умеет
+## Features
 
-- У окна и exe постоянный значок «M»; заряд показывает только значок в трее.
-- Значок в трее — контур батарейки с процентом внутри: зелёный ≥ 50 %, оранжевый < 50 %, серый — нет связи;
-  на пороге и ниже батарейка целиком красная. Цвета подстраиваются под светлую или тёмную панель задач.
-- Подсказка при наведении: процент, заряжается/разряжается, Wh, температура.
-- Уведомления Windows: низкий заряд, критический заряд, потеря связи больше 5 минут.
-  Каждое срабатывает один раз и повторится, только когда заряд поднимется на 5 % выше порога.
-- Окно со статусом и настройками; крестик прячет окно в трей, закрытие — «Выход» в меню значка.
-- Автозапуск вместе с Windows (галочка в окне или в меню значка).
-- При первом запуске сам находит батарею в сети.
+- The window and the exe have a static "M" icon; only the tray icon shows the charge.
+- The tray icon is a battery outline with the percentage inside: green ≥ 50 %, amber < 50 %, gray when offline;
+  at or below the warning threshold the whole battery turns red. Colors adapt to a light or dark taskbar.
+- Current consumption and charging power (W) in the window and the tooltip:
+  consumption is the load on the backup (off-grid) socket plus power fed into the house grid,
+  charging is how much the battery draws from the grid (and from solar, if it has a panel input).
+- Hover tooltip: percentage, charging/discharging, Wh, temperature, power.
+- Windows notifications: low charge, critical charge, connection lost for more than 5 minutes.
+  Each fires once and fires again only after the charge rises 5 % above the threshold.
+- A window with status and settings; the close button hides it to the tray, quit with "Exit" in the icon menu.
+- Start with Windows (checkbox in the window or in the icon menu).
+- Finds the battery on the network by itself on first run.
 
-## Сборка и запуск
+## Build and run
 
-Нужен .NET 10 SDK.
+Requires the .NET 10 SDK.
 
 ```powershell
 dotnet build MarstekMonitor.slnx
@@ -26,66 +29,71 @@ dotnet test MarstekMonitor.slnx
 dotnet run --project src\Marstek.Tray
 ```
 
-## Установщик
+## Installer
 
-Готовый `.msi` — в разделе [Releases](../../releases): скачать и запустить двойным кликом.
-Установщик не подписан, поэтому Windows может показать «Windows защитила ваш компьютер» —
-«Подробнее» → «Выполнить в любом случае».
+A ready-made `.msi` is on the [Releases](../../releases) page: download it and double-click.
+The installer is not signed, so Windows may show "Windows protected your PC" —
+click "More info" → "Run anyway".
 
-Собрать самому:
+To build it yourself:
 
 ```powershell
-.\build-installer.ps1   # → artifacts\MarstekMonitor-Setup-<версия>.msi
+.\build-installer.ps1   # → artifacts\MarstekMonitor-Setup-<version>.msi
 ```
 
-Один `.msi`-файл, .NET на целевом компьютере не нужен, права администратора тоже.
-Установщик кладёт приложение в `%LOCALAPPDATA%\Programs\MarstekMonitor`, создаёт ярлык в «Пуске»,
-добавляет запись в «Параметры → Приложения» (оттуда удаление) и запускает приложение.
-При первой установке включает автозапуск; обновление его не трогает (если выключили — останется выключенным);
-удаление убирает. Запущенную копию перед установкой и удалением закрывает сам (`MarstekMonitor.exe --exit`).
+If PowerShell refuses to run the script because script execution is disabled, run it as
+`powershell -ExecutionPolicy Bypass -File .\build-installer.ps1`.
 
-Обновление — поднять `<Version>` в `Directory.Build.props`, собрать и запустить новый `.msi` поверх старого.
-Настройки хранятся в `%AppData%\MarstekMonitor\settings.json` и при удалении сохраняются.
+It is a single `.msi` file; neither .NET nor administrator rights are needed on the target computer.
+The installer puts the app into `%LOCALAPPDATA%\Programs\MarstekMonitor`, creates a Start menu shortcut,
+adds an entry to Settings → Apps (uninstall from there) and starts the app.
+The first install turns autostart on; upgrades leave it alone (if you switched it off, it stays off);
+uninstalling removes it. The installer closes a running instance itself before install and uninstall
+(`MarstekMonitor.exe --exit`).
 
-Windows 11 прячет новые значки за стрелку — закрепите его:
-Параметры → Персонализация → Панель задач → Другие значки панели задач → Marstek Monitor.
+To release an update, bump `<Version>` in `Directory.Build.props`, build, and run the new `.msi` over the old one.
+Settings are stored in `%AppData%\MarstekMonitor\settings.json` and are kept on uninstall.
 
-## Консольная утилита
+Windows 11 hides new tray icons behind the arrow — pin it via
+Settings → Personalization → Taskbar → Other system tray icons → Marstek Monitor.
+
+## Command-line tool
 
 ```powershell
 cd src\Marstek.Cli
-dotnet run -- discover                       # найти батарею
-dotnet run -- probe 192.168.1.63             # проверить связь, ответы — в папку responses
+dotnet run -- discover                       # find the battery
+dotnet run -- probe 192.168.1.63             # check the connection, replies go to the responses folder
 dotnet run -- watch 192.168.1.63 --local-port 0 --interval 60
 ```
 
-## Для разработки
+## Development
 
-`MarstekMonitor.exe --preview <папка>` рисует значки трея для разных состояний и снимки окна —
-удобно проверять внешний вид без батареи.
+`MarstekMonitor.exe --preview <folder>` renders tray icons for various states and window snapshots —
+handy for checking the look without a battery.
 
-Служебные команды, которые вызывает установщик (`--exit`, `--enable-autostart`, `--remove-autostart`),
-пишут журнал в `%LOCALAPPDATA%\MarstekMonitor\service.log`.
+The service commands called by the installer (`--exit`, `--enable-autostart`, `--remove-autostart`)
+write a log to `%LOCALAPPDATA%\MarstekMonitor\service.log`.
 
-`tools\check-real-state.ps1` показывает реальное состояние установки (автозапуск, файлы, процессы).
-Запускайте его из обычной консоли: процессы внутри MSIX-приложений (например, терминал, запущенный
-из Claude Desktop) видят виртуализированные HKCU и AppData, и результат будет неверным.
+`tools\check-real-state.ps1` shows the real install state (autostart, files, processes).
+Run it from a regular console: processes inside MSIX apps (for example, a terminal started
+from Claude Desktop) see a virtualized HKCU and AppData, so the result would be wrong.
 
-## Структура
+## Layout
 
 ```
 src/
-  Marstek.Core/    UDP-клиент, модели, поиск устройств, логика мониторинга и уведомлений (без UI)
-  Marstek.Cli/     консольная утилита для проверки связи
-  Marstek.Tray/    WPF-приложение в трее
-installer/         MSI-установщик (WiX Toolset 5)
+  Marstek.Core/    UDP client, models, device discovery, monitoring and notification logic (no UI)
+  Marstek.Cli/     command-line tool for checking the connection
+  Marstek.Tray/    WPF tray app
+installer/         MSI installer (WiX Toolset 5)
 tests/
   Marstek.Core.Tests/
 ```
 
-## Особенности Local API (Venus E 3.0, FW 150)
+## Local API quirks (Venus E 3.0, FW 150)
 
-- Отвечает на порт, с которого пришёл запрос, поэтому приложение слушает случайный порт.
-- Часть запросов теряется — клиент повторяет их; опрос не чаще раза в 30 секунд.
-- `soc` приходит числом, хотя в документации описан как строка; парсер принимает оба варианта.
-- `ES.GetStatus` не содержит `bat_power`, поэтому заряд/разряд определяется по изменению оставшихся Wh.
+- Replies go to the port the request came from, so the app listens on a random port.
+- Some requests get lost — the client retries them; poll no more often than every 30 seconds.
+- `soc` arrives as a number although the documentation describes it as a string; the parser accepts both.
+- `ES.GetStatus` has no `bat_power`, so charging/discharging is inferred from changes in the remaining Wh.
+- `ongrid_power` is positive when drawing from the grid; `offgrid_power` is the backup socket load.

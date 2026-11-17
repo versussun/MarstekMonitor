@@ -1,6 +1,6 @@
 namespace Marstek.Cli;
 
-/// <summary>Цветной вывод в консоль.</summary>
+/// <summary>Colored console output.</summary>
 internal static class Out
 {
     public static void Ok(string text) => Line(text, ConsoleColor.Green);

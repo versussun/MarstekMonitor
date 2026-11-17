@@ -27,6 +27,6 @@ catch (OperationCanceledException)
 }
 catch (Exception ex)
 {
-    Out.Fail($"Ошибка: {ex.Message}");
+    Out.Fail($"Error: {ex.Message}");
     return 1;
 }

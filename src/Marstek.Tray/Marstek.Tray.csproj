@@ -4,24 +4,24 @@
     <OutputType>WinExe</OutputType>
     <TargetFramework>net10.0-windows</TargetFramework>
     <UseWPF>true</UseWPF>
-    <!-- WinForms нужен только ради NotifyIcon: надёжный значок в трее без сторонних пакетов -->
+    <!-- WinForms is only needed for NotifyIcon: a reliable tray icon without third-party packages -->
     <UseWindowsForms>true</UseWindowsForms>
     <RootNamespace>Marstek.Tray</RootNamespace>
     <AssemblyName>MarstekMonitor</AssemblyName>
     <ApplicationIcon>Assets\app.ico</ApplicationIcon>
     <Product>Marstek Monitor</Product>
-    <!-- ThemeMode (Fluent) помечен как experimental -->
+    <!-- ThemeMode (Fluent) is marked as experimental -->
     <NoWarn>$(NoWarn);WPF0001</NoWarn>
   </PropertyGroup>
 
   <ItemGroup>
-    <!-- Иначе Application, MessageBox и т.п. конфликтуют между WPF и WinForms -->
+    <!-- Otherwise Application, MessageBox etc. clash between WPF and WinForms -->
     <Using Remove="System.Windows.Forms" />
     <Using Remove="System.Drawing" />
   </ItemGroup>
 
   <ItemGroup>
-    <!-- Постоянный значок окна и панели задач; динамическая батарейка — только в трее -->
+    <!-- Static window and taskbar icon; the dynamic battery icon lives only in the tray -->
     <Resource Include="Assets\app.ico" />
   </ItemGroup>
 

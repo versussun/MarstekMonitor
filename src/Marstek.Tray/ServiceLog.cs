@@ -4,8 +4,8 @@ using System.Security.Principal;
 namespace Marstek.Tray;
 
 /// <summary>
-/// Короткий журнал служебных команд (их вызывает установщик без окон):
-/// %LOCALAPPDATA%\MarstekMonitor\service.log. Ошибки записи журнала игнорируются.
+/// A short log of service commands (called by the installer without UI):
+/// %LOCALAPPDATA%\MarstekMonitor\service.log. Log write errors are ignored.
 /// </summary>
 internal static class ServiceLog
 {
@@ -29,7 +29,7 @@ internal static class ServiceLog
         }
         catch
         {
-            // журнал не должен ломать установку
+            // logging must never break installation
         }
     }
 

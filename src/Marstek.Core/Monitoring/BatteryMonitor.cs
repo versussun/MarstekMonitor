@@ -5,8 +5,8 @@ namespace Marstek.Core.Monitoring;
 public sealed record MonitorSettings(IPAddress DeviceIp, int DevicePort, TimeSpan Interval);
 
 /// <summary>
-/// Периодически опрашивает батарею (только Bat.GetStatus — минимальная нагрузка на Local API)
-/// и публикует <see cref="MonitorState"/>. Событие приходит из пула потоков.
+/// Polls the battery periodically (Bat.GetStatus for the charge, ES.GetStatus for power flows)
+/// and publishes <see cref="MonitorState"/>. The event is raised on a thread-pool thread.
 /// </summary>
 public sealed class BatteryMonitor : IAsyncDisposable
 {
@@ -19,7 +19,7 @@ public sealed class BatteryMonitor : IAsyncDisposable
 
     public MonitorState State { get; private set; } = MonitorState.NotConfigured;
 
-    /// <summary>Запускает опрос с новыми настройками (перезапускает, если уже работает).</summary>
+    /// <summary>Starts polling with new settings (restarts if already running).</summary>
     public async Task StartAsync(MonitorSettings settings)
     {
         await StopAsync();
@@ -49,7 +49,7 @@ public sealed class BatteryMonitor : IAsyncDisposable
         _cts = null;
     }
 
-    /// <summary>Опросить батарею прямо сейчас, не дожидаясь интервала.</summary>
+    /// <summary>Poll the battery right now instead of waiting for the interval.</summary>
     public void RefreshNow()
     {
         try
@@ -58,7 +58,7 @@ public sealed class BatteryMonitor : IAsyncDisposable
         }
         catch (SemaphoreFullException)
         {
-            // обновление уже запрошено
+            // a refresh is already pending
         }
     }
 
@@ -67,7 +67,7 @@ public sealed class BatteryMonitor : IAsyncDisposable
         using var client = new MarstekUdpClient(settings.DeviceIp, new MarstekClientOptions
         {
             DevicePort = settings.DevicePort,
-            LocalPort = 0, // проверено на Venus E V3 FW 150: отвечает на порт-источник
+            LocalPort = 0, // verified on Venus E V3 FW 150: it replies to the source port
         });
 
         while (!ct.IsCancellationRequested)
@@ -87,8 +87,10 @@ public sealed class BatteryMonitor : IAsyncDisposable
         try
         {
             var battery = await client.GetBatteryStatusAsync(ct);
+            var es = await TryGetEsStatusAsync(client, ct);
             var now = DateTime.Now;
             var trend = _trend.Update(battery.RemainingWh, now);
+            var previous = State;
 
             Publish(new MonitorState(
                 ConnectionStatus.Online,
@@ -98,21 +100,44 @@ public sealed class BatteryMonitor : IAsyncDisposable
                 battery.TemperatureC,
                 trend,
                 now,
-                LastError: null));
+                LastError: null)
+            {
+                // ES.GetStatus sometimes misses the first attempt — until the next poll,
+                // keep showing the previous power values instead of dashes.
+                OffGridPowerW = es is null ? previous.OffGridPowerW : es.OffGridPowerW,
+                GridPowerW = es is null ? previous.GridPowerW : es.OnGridPowerW,
+                PvPowerW = es is null ? previous.PvPowerW : es.PvPowerW,
+            });
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
             var now = DateTime.Now;
             var previous = State;
 
-            // Пропуск одного-двух опросов — обычное дело для Local API, поэтому
-            // сначала показываем «данные устарели» и только потом «нет связи».
+            // Missing one or two polls is normal for the Local API, so show
+            // "data is stale" first and only later "no connection".
             var staleLimit = TimeSpan.FromTicks(Math.Max(settings.Interval.Ticks * 3, TimeSpan.FromMinutes(3).Ticks));
             var connection = previous.LastUpdated is { } last && now - last < staleLimit
                 ? ConnectionStatus.Stale
                 : ConnectionStatus.Offline;
 
             Publish(previous with { Connection = connection, LastError = ex.Message });
+        }
+    }
+
+    /// <summary>
+    /// Power flows (consumption, charging). The charge percentage matters more, so a failure here
+    /// does not mark the battery as unavailable — it simply returns null.
+    /// </summary>
+    private static async Task<EsStatus?> TryGetEsStatusAsync(MarstekUdpClient client, CancellationToken ct)
+    {
+        try
+        {
+            return await client.GetEsStatusAsync(ct);
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            return null;
         }
     }
 

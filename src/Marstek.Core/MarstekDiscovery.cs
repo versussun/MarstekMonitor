@@ -6,7 +6,7 @@ using System.Text.Json;
 
 namespace Marstek.Core;
 
-/// <summary>Поиск устройств Marstek в локальной сети через UDP broadcast.</summary>
+/// <summary>Finds Marstek devices on the local network via UDP broadcast.</summary>
 public static class MarstekDiscovery
 {
     public static async Task<IReadOnlyList<DiscoveredDevice>> DiscoverAsync(
@@ -19,8 +19,8 @@ public static class MarstekDiscovery
         var request = JsonSerializer.SerializeToUtf8Bytes(
             new { id = 0, method = "Marstek.GetDevice", @params = new { ble_mac = "0" } });
 
-        // 255.255.255.255 в Windows уходит только через один адаптер,
-        // поэтому шлём ещё и на broadcast-адрес каждой подсети.
+        // On Windows 255.255.255.255 goes out through one adapter only,
+        // so also send to the broadcast address of every subnet.
         var targets = GetSubnetBroadcasts().Append(IPAddress.Broadcast).Distinct().ToList();
 
         var found = new Dictionary<IPAddress, DiscoveredDevice>();
@@ -29,7 +29,7 @@ public static class MarstekDiscovery
 
         var receiving = ReceiveLoopAsync(udp, found, trace, listenCts.Token);
 
-        // Две волны: UDP может потеряться.
+        // Two rounds: UDP packets can get lost.
         for (var round = 0; round < 2; round++)
         {
             foreach (var address in targets)
@@ -41,7 +41,7 @@ public static class MarstekDiscovery
                 }
                 catch (SocketException ex)
                 {
-                    trace?.Invoke($"не удалось отправить на {address}: {ex.Message}");
+                    trace?.Invoke($"could not send to {address}: {ex.Message}");
                 }
             }
             await Task.Delay(500, ct);
@@ -63,7 +63,7 @@ public static class MarstekDiscovery
                 var text = Encoding.UTF8.GetString(packet.Buffer);
                 trace?.Invoke($"← {packet.RemoteEndPoint}: {text}");
 
-                // Свой же broadcast и чужие запросы содержат method и не содержат result.
+                // Our own broadcast and other requests contain method and no result.
                 if (!text.Contains("\"result\"")) continue;
 
                 DeviceInfo? info = null;
@@ -73,7 +73,7 @@ public static class MarstekDiscovery
                 }
                 catch (Exception ex) when (ex is MarstekApiException or JsonException)
                 {
-                    // Устройство ответило, но формат неожиданный — сохраним сырой ответ.
+                    // The device answered in an unexpected format — keep the raw response.
                 }
 
                 found[packet.RemoteEndPoint.Address] = new DiscoveredDevice(packet.RemoteEndPoint.Address, info, text);
@@ -81,7 +81,7 @@ public static class MarstekDiscovery
         }
         catch (OperationCanceledException)
         {
-            // время ожидания вышло
+            // listening time is over
         }
     }
 

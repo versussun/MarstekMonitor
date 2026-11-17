@@ -19,7 +19,7 @@ public partial class App : Application
 
     public MonitorState State => _monitor.State;
 
-    /// <summary>true, когда приложение действительно закрывается (а не просто прячется окно).</summary>
+    /// <summary>true when the app is really exiting (not just hiding the window).</summary>
     public bool IsExiting { get; private set; }
 
     protected override async void OnStartup(StartupEventArgs e)
@@ -37,7 +37,7 @@ public partial class App : Application
         {
             if (e.Args.Contains("--enable-autostart"))
             {
-                // Первая установка из MSI. Ошибка здесь не должна мешать запуску.
+                // First install from the MSI. A failure here must not prevent startup.
                 try
                 {
                     AutoStart.SetEnabled(true);
@@ -52,7 +52,7 @@ public partial class App : Application
             _instance = SingleInstance.TryAcquire(InstanceName);
             if (_instance is null)
             {
-                // Уже запущено — просим первую копию показать окно.
+                // Already running — ask the first instance to show its window.
                 SingleInstance.SignalShow(InstanceName);
                 Shutdown();
                 return;
@@ -78,14 +78,14 @@ public partial class App : Application
             }
             else
             {
-                // Первый запуск: батарея ещё не выбрана — открываем окно и сразу ищем её в сети.
+                // First run: no battery selected yet — open the window and search the network right away.
                 ShowMainWindow();
                 _window?.StartDiscovery();
             }
         }
         catch (Exception ex)
         {
-            MessageBox.Show($"Не удалось запустить Marstek Monitor:\n{ex.Message}", "Marstek Monitor",
+            MessageBox.Show($"Marstek Monitor failed to start:\n{ex.Message}", "Marstek Monitor",
                 MessageBoxButton.OK, MessageBoxImage.Error);
             IsExiting = true;
             Shutdown(1);
@@ -93,8 +93,8 @@ public partial class App : Application
     }
 
     /// <summary>
-    /// Служебные команды без интерфейса (их вызывает установщик). Никаких окон с ошибками —
-    /// иначе тихая установка или удаление зависнет на MessageBox.
+    /// UI-less service commands (called by the installer). No error dialogs —
+    /// otherwise a silent install or uninstall would hang on a MessageBox.
     /// </summary>
     private bool TryRunServiceCommand(string[] args)
     {
@@ -102,15 +102,15 @@ public partial class App : Application
         {
             if (args.Length >= 2 && args[0] == "--preview")
             {
-                // Для разработки: значки и снимки окна в указанную папку.
-                IsExiting = true; // окна превью должны закрываться, а не прятаться
+                // For development: tray icons and window snapshots into the given folder.
+                IsExiting = true; // preview windows must close, not hide
                 PreviewRenderer.Render(args[1]);
                 return true;
             }
 
             if (args.Contains("--remove-autostart"))
             {
-                // Удаление программы: убрать запись автозапуска.
+                // Uninstall: remove the autostart entry.
                 AutoStart.SetEnabled(false);
                 ServiceLog.Write($"remove-autostart: done, read back enabled={AutoStart.IsEnabled}");
                 return true;
@@ -118,7 +118,7 @@ public partial class App : Application
 
             if (args.Contains("--exit"))
             {
-                // Штатно закрыть запущенную копию (перед обновлением или удалением).
+                // Gracefully close the running instance (before an upgrade or uninstall).
                 var signalled = SingleInstance.SignalExit(InstanceName);
                 var exited = !signalled || SingleInstance.WaitForOtherProcessesToExit(TimeSpan.FromSeconds(10));
                 ServiceLog.Write($"exit: running={signalled}, closed={exited}");
@@ -128,13 +128,13 @@ public partial class App : Application
         catch (Exception ex)
         {
             ServiceLog.Write($"service command failed: {ex.GetType().Name}: {ex.Message}");
-            return true; // служебная команда не удалась — просто выходим
+            return true; // the service command failed — just exit
         }
 
         return false;
     }
 
-    /// <summary>Сохраняет настройки и перезапускает опрос.</summary>
+    /// <summary>Saves the settings and restarts polling.</summary>
     public async Task ApplySettingsAsync(AppSettings settings)
     {
         Settings = settings;
@@ -177,7 +177,7 @@ public partial class App : Application
     private async void ExitApp()
     {
         IsExiting = true;
-        _tray?.Dispose(); // сразу убираем значок из трея
+        _tray?.Dispose(); // remove the tray icon right away
         _tray = null;
         await _monitor.DisposeAsync();
         _instance?.Dispose();
@@ -186,7 +186,7 @@ public partial class App : Application
 
     protected override void OnSessionEnding(SessionEndingCancelEventArgs e)
     {
-        // Выход из Windows: окно не должно отменять закрытие.
+        // Windows sign-out: the window must not cancel closing.
         IsExiting = true;
         _tray?.Dispose();
         base.OnSessionEnding(e);

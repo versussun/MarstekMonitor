@@ -2,14 +2,14 @@
 
   <PropertyGroup>
     <OutputName>MarstekMonitor-Setup-$(Version)</OutputName>
-    <!-- Папка с результатом dotnet publish (single-file exe). Передаётся из build-installer.ps1. -->
+    <!-- Folder with the dotnet publish output (single-file exe). Passed in by build-installer.ps1. -->
     <AppPublishDir Condition="'$(AppPublishDir)' == ''">$(MSBuildThisFileDirectory)..\artifacts\publish</AppPublishDir>
-    <!-- Отдельное свойство: переданное через -p: значение MSBuild изменить не даёт -->
+    <!-- A separate property: MSBuild doesn't allow changing a value passed via -p: -->
     <AppPublishDirNormalized>$([MSBuild]::EnsureTrailingSlash('$(AppPublishDir)'))</AppPublishDirNormalized>
     <AppIconPath>$([System.IO.Path]::GetFullPath('$(MSBuildThisFileDirectory)..\src\Marstek.Tray\Assets\app.ico'))</AppIconPath>
     <DefineConstants>ProductVersion=$(Version);AppPublishDir=$(AppPublishDirNormalized);AppIcon=$(AppIconPath)</DefineConstants>
-    <!-- Намеренно: ICE61 — разрешена установка той же версии поверх (пересборка),
-         ICE91 — установка только для текущего пользователя, в его профиль. -->
+    <!-- Intentional: ICE61 — installing the same version over itself is allowed (rebuilds),
+         ICE91 — per-user install into the user's profile only. -->
     <SuppressIces>ICE61;ICE91</SuppressIces>
   </PropertyGroup>
 

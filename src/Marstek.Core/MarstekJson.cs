@@ -5,12 +5,12 @@ using System.Text.Json.Serialization;
 
 namespace Marstek.Core;
 
-/// <summary>Настройки JSON под особенности Marstek Local API.</summary>
+/// <summary>JSON settings tailored to the quirks of the Marstek Local API.</summary>
 public static class MarstekJson
 {
     /// <summary>
-    /// Терпимый к типам парсинг: документация местами расходится с примерами
-    /// (например, soc описан как string, а приходит числом), поэтому принимаем оба варианта.
+    /// Type-tolerant parsing: the documentation sometimes disagrees with the examples
+    /// (e.g. soc is documented as a string but arrives as a number), so accept both.
     /// </summary>
     public static readonly JsonSerializerOptions Options = new()
     {
@@ -25,7 +25,7 @@ public static class MarstekJson
         Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping,
     };
 
-    /// <summary>Форматирует JSON с отступами; если это не JSON — возвращает как есть.</summary>
+    /// <summary>Formats JSON with indentation; returns the input unchanged if it is not JSON.</summary>
     public static string PrettyPrint(string json)
     {
         try
@@ -40,7 +40,7 @@ public static class MarstekJson
     }
 }
 
-/// <summary>bool, который может прийти как true/false, 1/0, "true" или "1".</summary>
+/// <summary>A bool that may arrive as true/false, 1/0, "true" or "1".</summary>
 internal sealed class FlexibleBoolConverter : JsonConverter<bool>
 {
     public override bool Read(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options) =>
@@ -50,7 +50,7 @@ internal sealed class FlexibleBoolConverter : JsonConverter<bool>
             JsonTokenType.False => false,
             JsonTokenType.Number => reader.TryGetDouble(out var d) && d != 0,
             JsonTokenType.String => ParseString(reader.GetString()),
-            _ => throw new JsonException($"Не удалось прочитать bool из {reader.TokenType}"),
+            _ => throw new JsonException($"Cannot read a bool from {reader.TokenType}"),
         };
 
     public override void Write(Utf8JsonWriter writer, bool value, JsonSerializerOptions options) =>

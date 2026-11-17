@@ -7,7 +7,7 @@ namespace Marstek.Cli;
 
 internal static class Commands
 {
-    /// <summary>Только команды чтения — ничего на батарее не меняем.</summary>
+    /// <summary>Read-only commands — nothing on the battery is changed.</summary>
     private static readonly string[] ReadMethods =
     [
         "Marstek.GetDevice",
@@ -22,18 +22,18 @@ internal static class Commands
     public static int Help()
     {
         Console.WriteLine("""
-            marstek — проверка связи с батареей Marstek по Local API (только чтение)
+            marstek — checks the connection to a Marstek battery over the Local API (read-only)
 
               discover [--port 30000] [--wait 4]
-                  найти батареи в сети через broadcast
+                  find batteries on the network via broadcast
 
               probe <IP> [--port 30000] [--out responses]
-                  выяснить, на какой порт приходят ответы, и сохранить ответы всех команд чтения
+                  find out which port the replies come to and save the replies of all read commands
 
               watch <IP> [--port 30000] [--local-port N] [--interval 60]
-                  следить за зарядом; --local-port 0 — случайный порт, по умолчанию равен --port
+                  watch the charge level; --local-port 0 means a random port, defaults to --port
 
-              --verbose   показывать все UDP-пакеты
+              --verbose   show all UDP packets
             """);
         return 0;
     }
@@ -43,17 +43,17 @@ internal static class Commands
         var port = cli.Int("port", 30000);
         var wait = cli.Int("wait", 4);
 
-        Out.Title($"Поиск устройств Marstek (UDP {port}, ожидание {wait} с)");
+        Out.Title($"Searching for Marstek devices (UDP {port}, waiting {wait} s)");
         var devices = await MarstekDiscovery.DiscoverAsync(port, TimeSpan.FromSeconds(wait), Trace(cli), ct);
 
         if (devices.Count == 0)
         {
-            Out.Warn("Ничего не найдено.");
+            Out.Warn("Nothing found.");
             Console.WriteLine("""
-                  • Venus E V3 на некоторых прошивках не отвечает на broadcast — возьмите IP из роутера
-                    или приложения Marstek и запустите: marstek probe <IP>
-                  • Проверьте, что Local API включён и порт совпадает с --port.
-                  • Брандмауэр Windows должен пропускать входящий UDP для этой программы.
+                  • Some Venus E V3 firmware versions don't answer broadcasts — take the IP from your router
+                    or the Marstek app and run: marstek probe <IP>
+                  • Make sure the Local API is enabled and its port matches --port.
+                  • Windows Firewall must allow inbound UDP for this program.
                 """);
             return 2;
         }
@@ -61,11 +61,11 @@ internal static class Commands
         foreach (var d in devices)
         {
             var info = d.Info;
-            Out.Ok($"  {d.Address,-15}  {info?.Model ?? "?"}  прошивка {info?.Firmware?.ToString() ?? "?"}  Wi-Fi: {info?.WifiName ?? "?"}");
+            Out.Ok($"  {d.Address,-15}  {info?.Model ?? "?"}  firmware {info?.Firmware?.ToString() ?? "?"}  Wi-Fi: {info?.WifiName ?? "?"}");
         }
 
         Console.WriteLine();
-        Console.WriteLine("Дальше: marstek probe <IP>");
+        Console.WriteLine("Next: marstek probe <IP>");
         return 0;
     }
 
@@ -76,11 +76,11 @@ internal static class Commands
         var outDir = Path.GetFullPath(cli.Text("out") ?? "responses");
         var trace = Trace(cli);
 
-        Out.Title($"Проверка связи с {ip}:{port}");
-        Console.WriteLine("Шаг 1. На какой порт батарея присылает ответы");
+        Out.Title($"Checking the connection to {ip}:{port}");
+        Console.WriteLine("Step 1. Which port the battery sends its replies to");
 
         int? localPort = null;
-        foreach (var (label, candidate) in new[] { ("случайный локальный порт", 0), ($"локальный порт {port}", port) })
+        foreach (var (label, candidate) in new[] { ("random local port", 0), ($"local port {port}", port) })
         {
             Console.Write($"  {label,-26} ");
             try
@@ -94,12 +94,12 @@ internal static class Commands
                 });
                 var sw = Stopwatch.StartNew();
                 await client.CallRawAsync("Bat.GetStatus", new { id = 0 }, ct);
-                Out.Ok($"ответ за {sw.ElapsedMilliseconds} мс");
+                Out.Ok($"replied in {sw.ElapsedMilliseconds} ms");
                 localPort ??= candidate;
             }
             catch (TimeoutException)
             {
-                Out.Fail("нет ответа");
+                Out.Fail("no response");
             }
             catch (InvalidOperationException ex)
             {
@@ -112,22 +112,22 @@ internal static class Commands
         if (localPort is null)
         {
             Console.WriteLine();
-            Out.Warn("Батарея не отвечает. Что проверить:");
+            Out.Warn("The battery is not responding. Things to check:");
             Console.WriteLine($"""
-                  1. Local API включён, порт на батарее совпадает с --port ({port}).
-                     У Venus E V3 на некоторых прошивках порт фиксирован (например 28416) —
-                     посмотрите его в приложении Marstek или в BLE Test Tool.
-                  2. IP верный (список клиентов в роутере или marstek discover).
-                  3. Брандмауэр Windows пропускает входящий UDP для этой программы.
-                  4. Приложение Marstek на телефоне закрыто — пока оно активно, батарея
-                     иногда перестаёт отвечать по Local API.
-                  5. Запустите с --verbose, чтобы увидеть все пакеты.
+                  1. The Local API is enabled and the battery's port matches --port ({port}).
+                     On some Venus E V3 firmware versions the port is fixed (e.g. 28416) —
+                     look it up in the Marstek app or in the BLE Test Tool.
+                  2. The IP is correct (your router's client list or marstek discover).
+                  3. Windows Firewall allows inbound UDP for this program.
+                  4. The Marstek app on your phone is closed — while it is active, the battery
+                     sometimes stops answering on the Local API.
+                  5. Run with --verbose to see all packets.
                 """);
             return 2;
         }
 
         Console.WriteLine();
-        Console.WriteLine($"Шаг 2. Читаю данные и сохраняю ответы в {outDir}");
+        Console.WriteLine($"Step 2. Reading data and saving the replies to {outDir}");
         Directory.CreateDirectory(outDir);
         var responses = new Dictionary<string, string>();
 
@@ -149,26 +149,26 @@ internal static class Commands
                     responses[method] = raw;
                     await File.WriteAllTextAsync(Path.Combine(outDir, method + ".json"), MarstekJson.PrettyPrint(raw), ct);
 
-                    if (MarstekResponse.IsError(raw)) Out.Warn("устройство вернуло ошибку (см. файл)");
-                    else Out.Ok("ок");
+                    if (MarstekResponse.IsError(raw)) Out.Warn("the device returned an error (see the file)");
+                    else Out.Ok("ok");
                 }
                 catch (TimeoutException)
                 {
-                    Out.Fail("нет ответа");
+                    Out.Fail("no response");
                 }
             }
         }
 
         Console.WriteLine();
-        Console.WriteLine("Итог");
+        Console.WriteLine("Summary");
         Show<DeviceInfo>(responses, "Marstek.GetDevice", d =>
-            Console.WriteLine($"  Модель: {d.Model}, прошивка {d.Firmware}, Wi-Fi {d.WifiName}"));
+            Console.WriteLine($"  Model: {d.Model}, firmware {d.Firmware}, Wi-Fi {d.WifiName}"));
         Show<BatteryStatus>(responses, "Bat.GetStatus", b =>
-            Console.WriteLine($"  Заряд: {F(b.Soc)} % ({F(b.RemainingWh)} из {F(b.RatedWh)} Wh), {F(b.TemperatureC)} °C"));
+            Console.WriteLine($"  Charge: {F(b.Soc)} % ({F(b.RemainingWh)} of {F(b.RatedWh)} Wh), {F(b.TemperatureC)} °C"));
         Show<EsStatus>(responses, "ES.GetStatus", e =>
-            Console.WriteLine($"  ES: SOC {F(e.Soc)} %, мощность батареи " +
-                              (e.BatteryPowerW is null ? "— (прошивка не отдаёт bat_power)" : $"{F(e.BatteryPowerW)} W")));
-        Console.WriteLine($"  Локальный порт для приложения: {(localPort == 0 ? "любой" : localPort.ToString())}");
+            Console.WriteLine($"  ES: SOC {F(e.Soc)} %, battery power " +
+                              (e.BatteryPowerW is null ? "— (the firmware does not report bat_power)" : $"{F(e.BatteryPowerW)} W")));
+        Console.WriteLine($"  Local port for the app: {(localPort == 0 ? "any" : localPort.ToString())}");
         return 0;
     }
 
@@ -186,7 +186,7 @@ internal static class Commands
             Trace = Trace(cli),
         });
 
-        Out.Title($"Опрос {ip}:{port} каждые {interval} с (локальный порт {api.LocalPort}). Ctrl+C — выход.");
+        Out.Title($"Polling {ip}:{port} every {interval} s (local port {api.LocalPort}). Ctrl+C to exit.");
         using var timer = new PeriodicTimer(TimeSpan.FromSeconds(interval));
 
         do
@@ -203,16 +203,16 @@ internal static class Commands
                 }
                 catch (Exception ex) when (ex is TimeoutException or MarstekApiException)
                 {
-                    // ES.GetStatus у части прошивок V3 не отвечает — SOC берём из Bat.GetStatus
+                    // Some V3 firmware versions don't answer ES.GetStatus — SOC comes from Bat.GetStatus
                 }
 
                 var power = es?.BatteryPowerW is { } p ? $"{F(p)} W" : "—";
                 Console.WriteLine(
-                    $"{time}  SOC {F(bat.Soc),5} %  {F(bat.RemainingWh)}/{F(bat.RatedWh)} Wh  {F(bat.TemperatureC)} °C  батарея {power}");
+                    $"{time}  SOC {F(bat.Soc),5} %  {F(bat.RemainingWh)}/{F(bat.RatedWh)} Wh  {F(bat.TemperatureC)} °C  battery {power}");
             }
             catch (TimeoutException)
             {
-                Out.Fail($"{time}  нет ответа");
+                Out.Fail($"{time}  no response");
             }
             catch (MarstekApiException ex)
             {
@@ -233,7 +233,7 @@ internal static class Commands
         }
         catch (Exception ex) when (ex is MarstekApiException or JsonException)
         {
-            Out.Warn($"  {method}: не удалось разобрать ({ex.Message})");
+            Out.Warn($"  {method}: could not parse ({ex.Message})");
         }
     }
 

@@ -2,19 +2,19 @@ namespace Marstek.Core.Monitoring;
 
 public enum ConnectionStatus
 {
-    /// <summary>IP батареи не задан.</summary>
+    /// <summary>No battery IP configured.</summary>
     NotConfigured,
 
-    /// <summary>Ждём первый ответ.</summary>
+    /// <summary>Waiting for the first response.</summary>
     Connecting,
 
-    /// <summary>Последний опрос успешен.</summary>
+    /// <summary>The last poll succeeded.</summary>
     Online,
 
-    /// <summary>Последний опрос не удался, но данные ещё свежие.</summary>
+    /// <summary>The last poll failed, but the data is still recent.</summary>
     Stale,
 
-    /// <summary>Батарея давно не отвечает.</summary>
+    /// <summary>The battery has not responded for a while.</summary>
     Offline,
 }
 
@@ -26,7 +26,7 @@ public enum ChargeTrend
     Discharging,
 }
 
-/// <summary>Снимок состояния батареи для UI и уведомлений.</summary>
+/// <summary>Snapshot of the battery state for the UI and notifications.</summary>
 public sealed record MonitorState(
     ConnectionStatus Connection,
     double? Soc,
@@ -43,6 +43,27 @@ public sealed record MonitorState(
     public static MonitorState Connecting { get; } =
         new(ConnectionStatus.Connecting, null, null, null, null, ChargeTrend.Unknown, null, null);
 
-    /// <summary>Есть ли хоть какие-то данные о заряде.</summary>
+    /// <summary>Whether there is any charge data at all.</summary>
     public bool HasData => Soc is not null;
+
+    // Power flows from ES.GetStatus. null — the firmware did not respond or did not send the field.
+
+    /// <summary>Load on the backup (off-grid) socket, W.</summary>
+    public double? OffGridPowerW { get; init; }
+
+    /// <summary>Exchange with the grid through the grid port, W: positive — drawing from the grid, negative — feeding into it.</summary>
+    public double? GridPowerW { get; init; }
+
+    /// <summary>Solar panel power, W (Venus E has no panel input, so it is always 0).</summary>
+    public double? PvPowerW { get; init; }
+
+    public bool HasPowerData => OffGridPowerW is not null || GridPowerW is not null || PvPowerW is not null;
+
+    /// <summary>Current consumption: backup socket load plus power fed into the house grid, W.</summary>
+    public double? ConsumptionW =>
+        HasPowerData ? Math.Max(0, OffGridPowerW ?? 0) + Math.Max(0, -(GridPowerW ?? 0)) : null;
+
+    /// <summary>How much power the battery is taking in for charging: from the grid plus from solar, W.</summary>
+    public double? ChargeInputW =>
+        HasPowerData ? Math.Max(0, GridPowerW ?? 0) + Math.Max(0, PvPowerW ?? 0) : null;
 }

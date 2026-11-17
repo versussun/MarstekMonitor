@@ -3,8 +3,8 @@ using System.Diagnostics;
 namespace Marstek.Tray;
 
 /// <summary>
-/// Не даёт запустить вторую копию. Повторный запуск просит первую копию показать окно,
-/// запуск с --exit — штатно закрыться (чтобы в трее не остался «мёртвый» значок).
+/// Prevents a second instance. Launching again asks the first instance to show its window;
+/// launching with --exit asks it to close gracefully (so no "dead" icon is left in the tray).
 /// </summary>
 internal sealed class SingleInstance : IDisposable
 {
@@ -25,10 +25,10 @@ internal sealed class SingleInstance : IDisposable
             _exitEvent, (_, _) => ExitRequested?.Invoke(), null, Timeout.Infinite, executeOnlyOnce: true);
     }
 
-    /// <summary>Вызывается из пула потоков.</summary>
+    /// <summary>Raised on a thread-pool thread.</summary>
     public event Action? ShowRequested;
 
-    /// <summary>Вызывается из пула потоков.</summary>
+    /// <summary>Raised on a thread-pool thread.</summary>
     public event Action? ExitRequested;
 
     public static SingleInstance? TryAcquire(string name)
@@ -40,15 +40,15 @@ internal sealed class SingleInstance : IDisposable
         return null;
     }
 
-    /// <summary>Просит уже запущенную копию показать окно.</summary>
+    /// <summary>Asks the running instance to show its window.</summary>
     public static void SignalShow(string name) => Signal(ShowEventName(name));
 
-    /// <summary>Просит уже запущенную копию закрыться. false — копия не запущена.</summary>
+    /// <summary>Asks the running instance to exit. false — no instance is running.</summary>
     public static bool SignalExit(string name) => Signal(ExitEventName(name));
 
     /// <summary>
-    /// Ждёт, пока другие процессы приложения полностью завершатся (и отпустят exe),
-    /// чтобы установщик мог сразу заменить файл.
+    /// Waits until the app's other processes have fully exited (and released the exe),
+    /// so the installer can replace the file right away.
     /// </summary>
     public static bool WaitForOtherProcessesToExit(TimeSpan timeout)
     {

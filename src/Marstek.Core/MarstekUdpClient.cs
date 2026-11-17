@@ -8,31 +8,31 @@ namespace Marstek.Core;
 
 public sealed class MarstekClientOptions
 {
-    /// <summary>UDP-порт Local API на батарее (задаётся в приложении Marstek).</summary>
+    /// <summary>Local API UDP port on the battery (configured in the Marstek app).</summary>
     public int DevicePort { get; init; } = 30000;
 
     /// <summary>
-    /// Локальный порт для приёма ответов. null — такой же, как у батареи
-    /// (Venus часто отвечает именно на него, а не на порт-источник), 0 — случайный.
+    /// Local port for receiving responses. null — same as the battery's port
+    /// (some Venus firmware replies to that port rather than the source port), 0 — random.
     /// </summary>
     public int? LocalPort { get; init; }
 
-    /// <summary>Сколько ждать ответа на одну попытку.</summary>
+    /// <summary>How long to wait for a response per attempt.</summary>
     public TimeSpan Timeout { get; init; } = TimeSpan.FromSeconds(3);
 
-    /// <summary>Сколько раз повторить запрос, если ответа нет.</summary>
+    /// <summary>How many times to retry a request that got no response.</summary>
     public int Retries { get; init; } = 2;
 
-    /// <summary>Минимальная пауза между запросами — Local API легко перегрузить.</summary>
+    /// <summary>Minimum pause between requests — the Local API is easy to overload.</summary>
     public TimeSpan MinInterval { get; init; } = TimeSpan.FromMilliseconds(700);
 
-    /// <summary>Отладочный вывод всех пакетов.</summary>
+    /// <summary>Debug output of every packet.</summary>
     public Action<string>? Trace { get; init; }
 }
 
 /// <summary>
-/// Клиент Marstek Local API (JSON-RPC поверх UDP).
-/// Запросы выполняются строго по одному, ответы сопоставляются по id.
+/// Marstek Local API client (JSON-RPC over UDP).
+/// Requests are sent strictly one at a time; responses are matched by id.
 /// </summary>
 public sealed partial class MarstekUdpClient : IDisposable
 {
@@ -67,15 +67,15 @@ public sealed partial class MarstekUdpClient : IDisposable
         MarstekResponse.Parse<T>(await CallRawAsync(method, parameters, ct));
 
     /// <summary>
-    /// Отправляет запрос и возвращает сырой JSON ответа.
-    /// Бросает <see cref="TimeoutException"/>, если устройство не ответило ни на одну попытку.
+    /// Sends a request and returns the raw JSON response.
+    /// Throws <see cref="TimeoutException"/> if the device did not answer any attempt.
     /// </summary>
     public async Task<string> CallRawAsync(string method, object? parameters = null, CancellationToken ct = default)
     {
         await _gate.WaitAsync(ct);
         try
         {
-            // Принимаем ответ на любую из попыток: запоздавший ответ на первую тоже годится.
+            // Accept a response to any attempt: a late reply to the first one is fine too.
             var sentIds = new HashSet<int>();
 
             for (var attempt = 0; attempt <= _options.Retries; attempt++)
@@ -88,16 +88,16 @@ public sealed partial class MarstekUdpClient : IDisposable
                     new { id, method, @params = parameters ?? new { id = 0 } });
                 await _udp.SendAsync(payload, _device, ct);
                 _lastSentUtc = DateTime.UtcNow;
-                _options.Trace?.Invoke($"→ {_device} (локальный порт {LocalPort}): {Encoding.UTF8.GetString(payload)}");
+                _options.Trace?.Invoke($"→ {_device} (local port {LocalPort}): {Encoding.UTF8.GetString(payload)}");
 
                 var response = await TryReceiveAsync(sentIds, ct);
                 if (response is not null) return response;
 
-                _options.Trace?.Invoke($"нет ответа на попытку {attempt + 1}");
+                _options.Trace?.Invoke($"no response to attempt {attempt + 1}");
             }
 
             throw new TimeoutException(
-                $"Устройство {_device} не ответило на {method} (попыток: {_options.Retries + 1}).");
+                $"Device {_device} did not respond to {method} ({_options.Retries + 1} attempts).");
         }
         finally
         {
@@ -119,12 +119,12 @@ public sealed partial class MarstekUdpClient : IDisposable
                 _options.Trace?.Invoke($"← {packet.RemoteEndPoint}: {text}");
 
                 if (!packet.RemoteEndPoint.Address.Equals(_device.Address))
-                    continue; // пакет от другого устройства
+                    continue; // packet from another device
 
                 if (TryGetResponseId(text, out var id) && expectedIds.Contains(id))
                     return text;
 
-                // Чужой запрос (например, от приложения Marstek) или запоздавший ответ на прошлый вызов.
+                // Someone else's request (e.g. from the Marstek app) or a late reply to an earlier call.
             }
         }
         catch (OperationCanceledException) when (!ct.IsCancellationRequested)
@@ -140,7 +140,7 @@ public sealed partial class MarstekUdpClient : IDisposable
             await Task.Delay(wait, ct);
     }
 
-    /// <summary>Достаёт id из ответа. Запросы (с полем method) ответами не считаются.</summary>
+    /// <summary>Extracts the id from a response. Requests (with a method field) are not responses.</summary>
     private static bool TryGetResponseId(string json, out int id)
     {
         id = 0;
@@ -162,7 +162,7 @@ public sealed partial class MarstekUdpClient : IDisposable
         }
         catch (JsonException)
         {
-            // Устройство иногда шлёт невалидный JSON — пробуем вытащить id регуляркой.
+            // The device occasionally sends invalid JSON — try to pull the id out with a regex.
             if (json.Contains("\"method\"")) return false;
             var match = IdRegex().Match(json);
             return match.Success && int.TryParse(match.Groups[1].Value, out id);

@@ -8,8 +8,8 @@ using Drawing = System.Drawing;
 namespace Marstek.Tray;
 
 /// <summary>
-/// Для разработки: MarstekMonitor.exe --preview &lt;папка&gt; сохраняет значки трея
-/// для разных состояний и снимок окна, чтобы проверить внешний вид без батареи.
+/// For development: MarstekMonitor.exe --preview &lt;folder&gt; saves tray icons
+/// for various states plus window snapshots, to check the look without a battery.
 /// </summary>
 internal static class PreviewRenderer
 {
@@ -19,8 +19,8 @@ internal static class PreviewRenderer
     [
         ("connecting", MonitorState.Connecting),
         ("100", Online(100, 5120, ChargeTrend.Idle)),
-        ("87", Online(87, 4454, ChargeTrend.Discharging)),
-        ("42", Online(42, 2150, ChargeTrend.Charging)),
+        ("87", Online(87, 4454, ChargeTrend.Discharging) with { OffGridPowerW = 173, GridPowerW = 0, PvPowerW = 0 }),
+        ("42", Online(42, 2150, ChargeTrend.Charging) with { OffGridPowerW = 0, GridPowerW = 640, PvPowerW = 0 }),
         ("18", Online(18, 920, ChargeTrend.Discharging)),
         ("5", Online(5, 256, ChargeTrend.Discharging)),
         ("offline", Online(63, 3225, ChargeTrend.Unknown) with { Connection = ConnectionStatus.Offline }),
@@ -32,6 +32,7 @@ internal static class PreviewRenderer
         Directory.CreateDirectory(directory);
         RenderIconSheet(Path.Combine(directory, "tray-icons.png"));
         RenderWindow(Path.Combine(directory, "window.png"), Samples[2].State);
+        RenderWindow(Path.Combine(directory, "window-charging.png"), Samples[3].State);
         RenderWindow(Path.Combine(directory, "window-offline.png"), Samples[6].State);
         File.WriteAllText(Path.Combine(directory, "tray-size.txt"), TrayIconRenderer.TraySize.ToString());
     }
@@ -39,7 +40,7 @@ internal static class PreviewRenderer
     private static MonitorState Online(double soc, double remainingWh, ChargeTrend trend) =>
         new(ConnectionStatus.Online, soc, remainingWh, 5120, 24, trend, SampleTime, null);
 
-    /// <summary>Строки — размеры 16/20/24/32 px, слева натуральный размер, справа увеличение ×4.</summary>
+    /// <summary>Rows are 16/20/24/32 px sizes: actual size on the left, ×4 zoom on the right.</summary>
     private static void RenderIconSheet(string path)
     {
         int[] sizes = [16, 24, 32];
@@ -48,7 +49,7 @@ internal static class PreviewRenderer
         var panelHeight = 12 + sizes.Length * cell;
         var width = 12 + Samples.Length * 40 + 24 + Samples.Length * cell;
 
-        // Сверху тёмная панель задач, снизу светлая.
+        // Dark taskbar on top, light taskbar below.
         (bool Light, Drawing.Color Background)[] panels =
         [
             (false, Drawing.Color.FromArgb(32, 32, 32)),

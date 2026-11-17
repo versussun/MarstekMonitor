@@ -1,6 +1,6 @@
-﻿# Диагностика: реальное состояние установки Marstek Monitor глазами обычного процесса пользователя.
-# Нужен потому, что процессы внутри MSIX-контейнеров (например, запущенные из Claude Desktop)
-# видят виртуализированные HKCU и AppData. Запускайте вне контейнера (Планировщик, обычная консоль).
+﻿# Diagnostics: the real state of the Marstek Monitor install as seen by an ordinary user process.
+# Needed because processes inside MSIX containers (e.g. started from Claude Desktop)
+# see a virtualized HKCU and AppData. Run it outside the container (Task Scheduler, a regular console).
 param([string]$Out = "$PSScriptRoot\..\artifacts\real-state.txt")
 
 $run = (Get-ItemProperty 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Run' -Name MarstekMonitor -ErrorAction SilentlyContinue).MarstekMonitor
@@ -9,11 +9,11 @@ $settings = Get-Content "$env:APPDATA\MarstekMonitor\settings.json" -Raw -ErrorA
 
 @(
     "time      : $(Get-Date -Format 'HH:mm:ss')"
-    "autostart : $(if ($run) { $run } else { '(нет)' })"
+    "autostart : $(if ($run) { $run } else { '(none)' })"
     "exe       : $(Test-Path "$env:LOCALAPPDATA\Programs\MarstekMonitor\MarstekMonitor.exe")"
     "shortcut  : $(Test-Path "$env:APPDATA\Microsoft\Windows\Start Menu\Programs\Marstek Monitor.lnk")"
-    "settings  : $(if ($settings) { ($settings | ConvertFrom-Json).DeviceIp } else { '(нет)' })"
-    "processes : $(if ($procs) { $procs -join ' | ' } else { '(нет)' })"
+    "settings  : $(if ($settings) { ($settings | ConvertFrom-Json).DeviceIp } else { '(none)' })"
+    "processes : $(if ($procs) { $procs -join ' | ' } else { '(none)' })"
     "log       :"
     (Get-Content "$env:LOCALAPPDATA\MarstekMonitor\service.log" -Tail 6 -ErrorAction SilentlyContinue)
 ) | Set-Content -Path $Out -Encoding UTF8

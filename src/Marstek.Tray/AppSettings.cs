@@ -5,7 +5,7 @@ using Marstek.Core.Monitoring;
 
 namespace Marstek.Tray;
 
-/// <summary>Настройки приложения: %AppData%\MarstekMonitor\settings.json.</summary>
+/// <summary>App settings: %AppData%\MarstekMonitor\settings.json.</summary>
 public sealed class AppSettings
 {
     public const int MinIntervalSeconds = 30;
@@ -30,7 +30,7 @@ public sealed class AppSettings
         }
         catch (Exception ex) when (ex is IOException or JsonException or UnauthorizedAccessException)
         {
-            // Повреждённый файл — начинаем с настроек по умолчанию.
+            // Corrupted file — start from the defaults.
         }
 
         return new AppSettings();

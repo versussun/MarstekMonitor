@@ -2,7 +2,7 @@ using System.Text.Json;
 
 namespace Marstek.Core;
 
-/// <summary>Ошибка, которую вернуло устройство (поле error в ответе) или некорректный ответ.</summary>
+/// <summary>An error returned by the device (the error field of a response) or a malformed response.</summary>
 public sealed class MarstekApiException(int code, string message, string raw)
     : Exception(code != 0 ? $"Marstek API {code}: {message}" : message)
 {
@@ -10,10 +10,10 @@ public sealed class MarstekApiException(int code, string message, string raw)
     public string Raw { get; } = raw;
 }
 
-/// <summary>Разбор сырых ответов устройства.</summary>
+/// <summary>Parsing of raw device responses.</summary>
 public static class MarstekResponse
 {
-    /// <summary>Возвращает содержимое result или бросает <see cref="MarstekApiException"/>.</summary>
+    /// <summary>Returns the content of result or throws <see cref="MarstekApiException"/>.</summary>
     public static JsonElement GetResult(string raw)
     {
         JsonDocument doc;
@@ -23,7 +23,7 @@ public static class MarstekResponse
         }
         catch (JsonException ex)
         {
-            throw new MarstekApiException(-32700, $"Некорректный JSON от устройства: {ex.Message}", raw);
+            throw new MarstekApiException(-32700, $"Invalid JSON from the device: {ex.Message}", raw);
         }
 
         using (doc)
@@ -37,18 +37,18 @@ public static class MarstekResponse
             }
 
             if (!root.TryGetProperty("result", out var result))
-                throw new MarstekApiException(0, "В ответе нет поля result", raw);
+                throw new MarstekApiException(0, "The response has no result field", raw);
 
             return result.Clone();
         }
     }
 
-    /// <summary>Разбирает result в типизированную модель.</summary>
+    /// <summary>Parses result into a typed model.</summary>
     public static T Parse<T>(string raw) =>
         GetResult(raw).Deserialize<T>(MarstekJson.Options)
-        ?? throw new MarstekApiException(0, "Пустой result", raw);
+        ?? throw new MarstekApiException(0, "Empty result", raw);
 
-    /// <summary>Есть ли в ответе поле error.</summary>
+    /// <summary>Whether the response has an error field.</summary>
     public static bool IsError(string raw)
     {
         try

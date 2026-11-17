@@ -8,8 +8,8 @@ using Marstek.Core.Monitoring;
 namespace Marstek.Tray;
 
 /// <summary>
-/// Рисует значок трея: контур батарейки с процентом внутри, цвет — по уровню заряда.
-/// При заряде ниже порога батарейка целиком красная с белым числом.
+/// Draws the tray icon: a battery outline with the percentage inside, colored by charge level.
+/// Below the warning threshold the whole battery turns red with a white number.
 /// </summary>
 internal static class TrayIconRenderer
 {
@@ -17,7 +17,7 @@ internal static class TrayIconRenderer
 
     private sealed record Palette(Color Good, Color Medium, Color Low, Color Unknown);
 
-    // Windows не перекрашивает значки под тему панели задач, поэтому палитр две.
+    // Windows does not recolor icons for the taskbar theme, hence two palettes.
     private static readonly Palette OnDarkTaskbar = new(Rgb(0x4ADE80), Rgb(0xFBBF24), Rgb(0xF87171), Rgb(0xA1A1AA));
     private static readonly Palette OnLightTaskbar = new(Rgb(0x15803D), Rgb(0xB45309), Rgb(0xB91C1C), Rgb(0x52525B));
     private static readonly Color AlertFill = Rgb(0xDC2626);
@@ -26,10 +26,10 @@ internal static class TrayIconRenderer
     private static readonly Lazy<FontFamily> CondensedFamily = new(() =>
         FindFamily("Bahnschrift SemiBold Condensed", "Bahnschrift Condensed", "Bahnschrift SemiBold SemiConden", "Segoe UI"));
 
-    /// <summary>Размер значка в трее с учётом масштаба экрана (16 px при 100 %).</summary>
+    /// <summary>Tray icon size for the current display scale (16 px at 100 %).</summary>
     public static int TraySize => Math.Max(16, System.Windows.Forms.SystemInformation.SmallIconSize.Width);
 
-    /// <summary>Ключ внешнего вида: если не изменился, перерисовывать значок не нужно.</summary>
+    /// <summary>Appearance key: if it hasn't changed, the icon doesn't need redrawing.</summary>
     public static string Key(MonitorState state, int lowPercent, int size, bool lightTaskbar) =>
         $"{Label(state)}|{GetLevel(state, lowPercent)}|{size}|{lightTaskbar}";
 
@@ -40,11 +40,11 @@ internal static class TrayIconRenderer
         try
         {
             using var temporary = Icon.FromHandle(handle);
-            return (Icon)temporary.Clone(); // клон владеет своей копией хэндла
+            return (Icon)temporary.Clone(); // the clone owns its own copy of the handle
         }
         finally
         {
-            DestroyIcon(handle); // иначе утечка GDI-хэндлов при каждом обновлении
+            DestroyIcon(handle); // otherwise GDI handles leak on every update
         }
     }
 
@@ -64,7 +64,7 @@ internal static class TrayIconRenderer
         var bitmap = new Bitmap(size, size, PixelFormat.Format32bppArgb);
         using var g = Graphics.FromImage(bitmap);
         g.SmoothingMode = SmoothingMode.AntiAlias;
-        g.PixelOffsetMode = PixelOffsetMode.Half; // границы фигур ложатся ровно на пиксели
+        g.PixelOffsetMode = PixelOffsetMode.Half; // shape edges land exactly on pixels
         g.TextRenderingHint = TextRenderingHint.AntiAliasGridFit;
         g.Clear(Color.Transparent);
 
@@ -80,7 +80,7 @@ internal static class TrayIconRenderer
 
         if (alert)
         {
-            // Низкий заряд: сплошная красная батарейка с белым числом — заметно издалека.
+            // Low charge: a solid red battery with a white number — visible from afar.
             using var bodyPath = RoundedRect(geometry.Body, geometry.Radius);
             using var fill = new SolidBrush(AlertFill);
             g.FillPath(fill, bodyPath);
@@ -96,7 +96,7 @@ internal static class TrayIconRenderer
 
         if (label == "100" && size < 20)
         {
-            // «100» в 16 px не читается — полная батарейка понятнее.
+            // "100" is unreadable at 16 px — a full battery is clearer.
             using var interiorPath = RoundedRect(RectangleF.Inflate(geometry.Interior, -1, -1), 0);
             using var fill = new SolidBrush(color);
             g.FillPath(fill, interiorPath);
@@ -120,16 +120,16 @@ internal static class TrayIconRenderer
         return soc < 50 ? Level.Medium : Level.Good;
     }
 
-    /// <summary>Подбирает самый крупный шрифт, при котором цифры помещаются в корпус, и центрирует их.</summary>
+    /// <summary>Picks the largest font at which the digits fit inside the body, and centers them.</summary>
     private static void DrawFittedText(Graphics g, string text, RectangleF area, Color color)
     {
         var family = text.Length >= 3 ? CondensedFamily.Value : RegularFamily.Value;
         var style = family.IsStyleAvailable(FontStyle.Bold) ? FontStyle.Bold : FontStyle.Regular;
-        using var format = StringFormat.GenericTypographic; // каждый вызов возвращает новый объект
+        using var format = StringFormat.GenericTypographic; // each call returns a new object
 
         for (var emSize = area.Height * 1.6f; emSize >= 4; emSize -= 0.25f)
         {
-            // Габариты именно «чернил» цифр, без межстрочных отступов шрифта.
+            // Bounds of the digits' actual ink, without the font's line spacing.
             using var path = new GraphicsPath();
             path.AddString(text, family, (int)style, emSize, PointF.Empty, format);
             var ink = path.GetBounds();
@@ -146,7 +146,7 @@ internal static class TrayIconRenderer
         }
     }
 
-    /// <summary>Геометрия батарейки, выровненная по пиксельной сетке для чётких линий.</summary>
+    /// <summary>Battery geometry aligned to the pixel grid for crisp lines.</summary>
     private readonly record struct BatteryGeometry(
         RectangleF Body, RectangleF Outline, RectangleF Interior, RectangleF TextArea,
         RectangleF Nub, float Stroke, float Radius)
@@ -156,7 +156,7 @@ internal static class TrayIconRenderer
             var stroke = Math.Max(1f, MathF.Round(size / 13f));
             var nubWidth = Math.Max(1f, MathF.Round(size * 0.08f));
 
-            // Высоты одной чётности с размером — тогда корпус центрируется ровно по пикселям.
+            // Heights share the parity of the size, so the body centers exactly on pixels.
             var bodyHeight = MathF.Round(size * 0.72f);
             if ((size - (int)bodyHeight) % 2 != 0) bodyHeight -= 1;
             var nubHeight = MathF.Round(size * 0.375f);
@@ -165,7 +165,7 @@ internal static class TrayIconRenderer
             var body = new RectangleF(0, (size - bodyHeight) / 2, size - nubWidth, bodyHeight);
             var outline = RectangleF.Inflate(body, -stroke / 2, -stroke / 2);
             var interior = RectangleF.Inflate(body, -stroke, -stroke);
-            // В 16 px каждый пиксель на счету: цифры почти касаются контура.
+            // At 16 px every pixel counts: the digits almost touch the outline.
             var textArea = size >= 20
                 ? RectangleF.Inflate(interior, -1f, -1f)
                 : RectangleF.Inflate(interior, 0f, -0.5f);

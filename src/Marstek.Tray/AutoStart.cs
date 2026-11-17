@@ -2,7 +2,7 @@ using Microsoft.Win32;
 
 namespace Marstek.Tray;
 
-/// <summary>Автозапуск через HKCU\...\Run — права администратора не нужны.</summary>
+/// <summary>Autostart via HKCU\...\Run — no administrator rights needed.</summary>
 internal static class AutoStart
 {
     private const string RunKey = @"Software\Microsoft\Windows\CurrentVersion\Run";
@@ -10,7 +10,7 @@ internal static class AutoStart
 
     private static string Command => $"\"{Environment.ProcessPath}\" --minimized";
 
-    /// <summary>Включён ли автозапуск именно этого exe (если exe переместили — считается выключенным).</summary>
+    /// <summary>Whether autostart is enabled for this exact exe (if the exe was moved, it counts as disabled).</summary>
     public static bool IsEnabled
     {
         get

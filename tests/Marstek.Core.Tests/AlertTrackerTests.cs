@@ -20,7 +20,7 @@ public class AlertTrackerTests
         Assert.Null(tracker.Evaluate(Online(25), T0));
         Assert.Equal(AlertKind.LowCharge, tracker.Evaluate(Online(20), T0)?.Kind);
         Assert.Null(tracker.Evaluate(Online(19), T0));
-        Assert.Null(tracker.Evaluate(Online(21), T0)); // колебание у порога — без повторов
+        Assert.Null(tracker.Evaluate(Online(21), T0)); // hovering around the threshold — no repeats
         Assert.Null(tracker.Evaluate(Online(19), T0));
     }
 
@@ -33,7 +33,7 @@ public class AlertTrackerTests
         Assert.Null(tracker.Evaluate(Online(24), T0));
         Assert.Null(tracker.Evaluate(Online(19), T0));
 
-        Assert.Null(tracker.Evaluate(Online(25), T0)); // перевзвод
+        Assert.Null(tracker.Evaluate(Online(25), T0)); // re-armed
         Assert.Equal(AlertKind.LowCharge, tracker.Evaluate(Online(20), T0)?.Kind);
     }
 

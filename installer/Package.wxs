@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
-  Установщик Marstek Monitor: один .msi, установка для текущего пользователя без прав администратора
-  в %LOCALAPPDATA%\Programs\MarstekMonitor, ярлык в «Пуске», автозапуск, запись в «Приложениях».
-  Собирается скриптом build-installer.ps1 в корне репозитория.
+  Marstek Monitor installer: a single .msi, per-user install without administrator rights
+  into %LOCALAPPDATA%\Programs\MarstekMonitor, a Start menu shortcut, autostart, an entry in Installed apps.
+  Built by build-installer.ps1 in the repository root.
 -->
 <Wix xmlns="http://wixtoolset.org/schemas/v4/wxs">
   <Package Name="Marstek Monitor"
@@ -10,16 +10,18 @@
            Version="$(var.ProductVersion)"
            UpgradeCode="{AA920F98-485D-45B1-9765-B97D5D4D0272}"
            Scope="perUser"
-           Language="1049"
-           Codepage="1251"
+           Language="1033"
+           Codepage="1252"
            Compressed="yes">
 
-    <!-- Новая версия ставится поверх старой; та же версия тоже (удобно при пересборке). -->
+    <!-- A new version installs over the old one; so does the same version (handy for rebuilds).
+         IgnoreLanguage: earlier builds used Russian (1049) as the package language. -->
     <MajorUpgrade AllowSameVersionUpgrades="yes"
+                  IgnoreLanguage="yes"
                   Schedule="afterInstallInitialize"
-                  DowngradeErrorMessage="Уже установлена более новая версия Marstek Monitor." />
+                  DowngradeErrorMessage="A newer version of Marstek Monitor is already installed." />
 
-    <!-- Всё внутри одного .msi -->
+    <!-- Everything inside a single .msi -->
     <MediaTemplate EmbedCab="yes" CompressionLevel="high" />
 
     <Icon Id="MarstekMonitor.ico" SourceFile="$(var.AppIcon)" />
@@ -37,7 +39,7 @@
 
       <Component Id="MainExecutable" Directory="INSTALLFOLDER" Guid="{9B37C8C3-1FB1-4C87-9166-C7D6D323BCC8}">
         <File Id="MarstekMonitorExe" Source="$(var.AppPublishDir)MarstekMonitor.exe" KeyPath="no" />
-        <!-- Для установки в профиль пользователя ключевым должен быть параметр в HKCU -->
+        <!-- For a per-user install the key path must be a value under HKCU -->
         <RegistryValue Root="HKCU" Key="Software\MarstekMonitor" Name="InstallFolder"
                        Type="string" Value="[INSTALLFOLDER]" KeyPath="yes" />
         <RemoveFolder Id="RemoveInstallFolder" Directory="INSTALLFOLDER" On="uninstall" />
@@ -47,7 +49,7 @@
       <Component Id="StartMenuShortcut" Directory="ProgramMenuFolder" Guid="{56F44C3E-3479-456A-9678-F555702FCE91}">
         <Shortcut Id="AppShortcut"
                   Name="Marstek Monitor"
-                  Description="Заряд батареи Marstek в трее"
+                  Description="Marstek battery charge in the system tray"
                   Target="[INSTALLFOLDER]MarstekMonitor.exe"
                   WorkingDirectory="INSTALLFOLDER" />
         <RegistryValue Root="HKCU" Key="Software\MarstekMonitor" Name="StartMenuShortcut"
@@ -57,34 +59,34 @@
     </Feature>
 
     <!--
-      Автозапуском управляет само приложение (галочка в окне и в меню значка), а не таблица реестра MSI:
-      так обновление не включает автозапуск обратно, если пользователь его выключил,
-      а удаление гарантированно убирает запись.
+      Autostart is managed by the app itself (the checkbox in the window and in the icon menu), not by the MSI
+      Registry table: this way an upgrade doesn't turn autostart back on if the user switched it off,
+      and an uninstall reliably removes the entry.
     -->
 
-    <!-- Перед установкой, обновлением и удалением штатно закрываем запущенную копию.
-         При первой установке exe ещё нет — ошибка игнорируется. -->
+    <!-- Before install, upgrade and uninstall, gracefully close the running instance.
+         On first install the exe doesn't exist yet — the error is ignored. -->
     <CustomAction Id="CloseRunningApp"
                   Directory="INSTALLFOLDER"
                   ExeCommand="&quot;[INSTALLFOLDER]MarstekMonitor.exe&quot; --exit"
                   Execute="immediate"
                   Return="ignore" />
 
-    <!-- Удаление (но не обновление): убрать запись автозапуска, пока exe ещё на месте. -->
+    <!-- Uninstall (but not upgrade): remove the autostart entry while the exe is still there. -->
     <CustomAction Id="RemoveAutoStart"
                   Directory="INSTALLFOLDER"
                   ExeCommand="&quot;[INSTALLFOLDER]MarstekMonitor.exe&quot; --remove-autostart"
                   Execute="deferred"
                   Return="ignore" />
 
-    <!-- Первая установка: включить автозапуск и открыть окно. -->
+    <!-- First install: enable autostart and open the window. -->
     <CustomAction Id="LaunchAppFirstInstall"
                   FileRef="MarstekMonitorExe"
                   ExeCommand="--show --enable-autostart"
                   Execute="immediate"
                   Return="asyncNoWait" />
 
-    <!-- Обновление: просто запустить, настройка автозапуска остаётся как была. -->
+    <!-- Upgrade: just start the app; the autostart setting stays as it was. -->
     <CustomAction Id="LaunchAppAfterUpgrade"
                   FileRef="MarstekMonitorExe"
                   ExeCommand="--show"

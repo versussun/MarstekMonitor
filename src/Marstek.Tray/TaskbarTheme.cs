@@ -2,7 +2,7 @@ using Microsoft.Win32;
 
 namespace Marstek.Tray;
 
-/// <summary>Светлая или тёмная панель задач (настройка «Режим Windows», не «Режим приложений»).</summary>
+/// <summary>Light or dark taskbar (the "Windows mode" setting, not "App mode").</summary>
 internal static class TaskbarTheme
 {
     private const string PersonalizeKey = @"Software\Microsoft\Windows\CurrentVersion\Themes\Personalize";

@@ -5,15 +5,15 @@ namespace Marstek.Core;
 
 internal static class UdpSockets
 {
-    /// <summary>Создаёт UDP-сокет, привязанный к локальному порту (0 — случайный).</summary>
+    /// <summary>Creates a UDP socket bound to a local port (0 — random).</summary>
     public static UdpClient Create(int localPort, bool enableBroadcast = false)
     {
         var udp = new UdpClient(AddressFamily.InterNetwork);
 
         if (OperatingSystem.IsWindows())
         {
-            // Без этого Windows после ICMP "port unreachable" начинает ронять
-            // ReceiveAsync с ConnectionReset, и сокет становится бесполезным.
+            // Without this, after an ICMP "port unreachable" Windows starts failing
+            // ReceiveAsync with ConnectionReset and the socket becomes useless.
             const int SIO_UDP_CONNRESET = -1744830452;
             udp.Client.IOControl(SIO_UDP_CONNRESET, [0, 0, 0, 0], null);
         }
@@ -28,7 +28,7 @@ internal static class UdpSockets
         {
             udp.Dispose();
             throw new InvalidOperationException(
-                $"Локальный UDP-порт {localPort} уже занят другой программой.", ex);
+                $"Local UDP port {localPort} is already in use by another program.", ex);
         }
 
         return udp;
