@@ -13,13 +13,14 @@ namespace Marstek.Tray;
 /// </summary>
 internal static class TrayIconRenderer
 {
-    private enum Level { Unknown, Good, Medium, Low }
+    private enum Level { Unknown, Good, Medium, Low, FullOnGrid }
 
-    private sealed record Palette(Color Good, Color Medium, Color Low, Color Unknown);
+    private sealed record Palette(Color Good, Color Medium, Color Low, Color Unknown, Color FullOnGrid);
 
     // Windows does not recolor icons for the taskbar theme, hence two palettes.
-    private static readonly Palette OnDarkTaskbar = new(Rgb(0x4ADE80), Rgb(0xFBBF24), Rgb(0xF87171), Rgb(0xA1A1AA));
-    private static readonly Palette OnLightTaskbar = new(Rgb(0x15803D), Rgb(0xB45309), Rgb(0xB91C1C), Rgb(0x52525B));
+    // Blue: fully charged and running on grid power — nothing to worry about.
+    private static readonly Palette OnDarkTaskbar = new(Rgb(0x4ADE80), Rgb(0xFBBF24), Rgb(0xF87171), Rgb(0xA1A1AA), Rgb(0x60A5FA));
+    private static readonly Palette OnLightTaskbar = new(Rgb(0x15803D), Rgb(0xB45309), Rgb(0xB91C1C), Rgb(0x52525B), Rgb(0x1D4ED8));
     private static readonly Color AlertFill = Rgb(0xDC2626);
 
     private static readonly Lazy<FontFamily> RegularFamily = new(() => FindFamily("Segoe UI"));
@@ -57,6 +58,7 @@ internal static class TrayIconRenderer
             Level.Good => palette.Good,
             Level.Medium => palette.Medium,
             Level.Low => palette.Low,
+            Level.FullOnGrid => palette.FullOnGrid,
             _ => palette.Unknown,
         };
         var alert = level == Level.Low;
@@ -114,6 +116,9 @@ internal static class TrayIconRenderer
     {
         if (state.Soc is not { } soc || state.Connection == ConnectionStatus.Offline)
             return Level.Unknown;
+
+        if (Math.Round(soc) >= 100 && state.GridPresent == true)
+            return Level.FullOnGrid;
 
         var low = lowPercent > 0 ? lowPercent : 20;
         if (soc <= low) return Level.Low;

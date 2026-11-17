@@ -7,7 +7,8 @@ local network and only reads data — it never changes modes, DOD or any other b
 ## Features
 
 - The window and the exe have a static "M" icon; only the tray icon shows the charge.
-- The tray icon is a battery outline with the percentage inside: green ≥ 50 %, amber < 50 %, gray when offline;
+- The tray icon is a battery outline with the percentage inside: green ≥ 50 %, amber < 50 %, gray when offline,
+  blue when fully charged on grid power;
   at or below the warning threshold the whole battery turns red. Colors adapt to a light or dark taskbar.
 - Input and output power (W) in the window and the tooltip. Output is the load on the backup (off-grid) socket
   plus power the battery feeds into the house. Input is everything coming in: grid power for charging, solar,

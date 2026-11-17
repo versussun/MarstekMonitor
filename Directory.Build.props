@@ -1,7 +1,7 @@
 <Project>
   <PropertyGroup>
     <!-- One version for the app and the installer -->
-    <Version>1.5.2</Version>
+    <Version>1.5.3</Version>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <LangVersion>latest</LangVersion>
