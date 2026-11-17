@@ -2,7 +2,8 @@ using System.Net;
 
 namespace Marstek.Core.Monitoring;
 
-public sealed record MonitorSettings(IPAddress DeviceIp, int DevicePort, TimeSpan Interval);
+/// <param name="DischargeDepthPercent">DOD set on the battery (default 88): it stops discharging at 100 − DOD %.</param>
+public sealed record MonitorSettings(IPAddress DeviceIp, int DevicePort, TimeSpan Interval, int DischargeDepthPercent = 88);
 
 /// <summary>
 /// Polls the battery periodically (Bat.GetStatus for the charge, ES.GetStatus for power flows)
@@ -12,6 +13,7 @@ public sealed class BatteryMonitor : IAsyncDisposable
 {
     private readonly SemaphoreSlim _refreshSignal = new(0, 1);
     private readonly TrendTracker _trend = new();
+    private readonly RuntimeEstimator _estimator = new();
     private CancellationTokenSource? _cts;
     private Task _loop = Task.CompletedTask;
 
@@ -25,6 +27,7 @@ public sealed class BatteryMonitor : IAsyncDisposable
         await StopAsync();
 
         _trend.Reset();
+        _estimator.Reset();
         Publish(MonitorState.Connecting);
 
         _cts = new CancellationTokenSource();
@@ -89,16 +92,16 @@ public sealed class BatteryMonitor : IAsyncDisposable
             var battery = await client.GetBatteryStatusAsync(ct);
             var es = await TryGetEsStatusAsync(client, ct);
             var now = DateTime.Now;
-            var trend = _trend.Update(battery.RemainingWh, now);
+            var whTrend = _trend.Update(battery.RemainingWh, now);
             var previous = State;
 
-            Publish(new MonitorState(
+            var state = new MonitorState(
                 ConnectionStatus.Online,
                 battery.Soc,
                 battery.RemainingWh,
                 battery.RatedWh,
                 battery.TemperatureC,
-                trend,
+                whTrend,
                 now,
                 LastError: null)
             {
@@ -107,7 +110,13 @@ public sealed class BatteryMonitor : IAsyncDisposable
                 OffGridPowerW = es is null ? previous.OffGridPowerW : es.OffGridPowerW,
                 GridPowerW = es is null ? previous.GridPowerW : es.OnGridPowerW,
                 PvPowerW = es is null ? previous.PvPowerW : es.PvPowerW,
-            });
+            };
+
+            // With power data the direction is known at once; the Wh trend is only the fallback.
+            if (_estimator.Update(state, settings.DischargeDepthPercent) is { } reading)
+                state = state with { Trend = reading.Trend, Estimate = reading.Estimate };
+
+            Publish(state);
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {

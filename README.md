@@ -11,8 +11,13 @@ local network and only reads data — it never changes modes, DOD or any other b
   at or below the warning threshold the whole battery turns red. Colors adapt to a light or dark taskbar.
 - Current consumption and charging power (W) in the window and the tooltip:
   consumption is the load on the backup (off-grid) socket plus power fed into the house grid,
-  charging is how much the battery draws from the grid (and from solar, if it has a panel input).
-- Hover tooltip: percentage, charging/discharging, Wh, temperature, power.
+  charging power is what actually goes into the battery: grid import (plus solar, if it has a panel input)
+  minus the backup socket load that passes through to the socket.
+- Time estimate: how long the battery will last at the current load, or how long until it is full
+  while charging. It is based on the current power (smoothed over a few polls) and counts down to the
+  discharge limit: set "Discharge depth (DOD)" to the same value as in the Marstek app (88 % by default,
+  i.e. the battery stops at 12 %). The Local API can set DOD but not read it, so the app can't learn it by itself.
+- Hover tooltip: percentage, charging/discharging, time estimate, Wh, temperature, power.
 - Windows notifications: low charge, critical charge, connection lost for more than 5 minutes.
   Each fires once and fires again only after the charge rises 5 % above the threshold.
 - A window with status and settings; the close button hides it to the tray, quit with "Exit" in the icon menu.
@@ -105,5 +110,7 @@ tests/
 - Replies go to the port the request came from, so the app listens on a random port.
 - Some requests get lost — the client retries them; poll no more often than every 30 seconds.
 - `soc` arrives as a number although the documentation describes it as a string; the parser accepts both.
-- `ES.GetStatus` has no `bat_power`, so charging/discharging is inferred from changes in the remaining Wh.
+- `ES.GetStatus` has no `bat_power`, so the battery power is computed as grid import + solar − backup socket load,
+  and charging/discharging is taken from its sign. Without ES data the app falls back to changes in the remaining Wh.
+- `bat_capacity` (remaining Wh) moves in steps and lags behind a change of load, so the time estimate uses power instead.
 - `ongrid_power` is positive when drawing from the grid; `offgrid_power` is the backup socket load.

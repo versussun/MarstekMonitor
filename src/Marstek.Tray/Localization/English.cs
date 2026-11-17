@@ -15,6 +15,16 @@ internal static class English
         ChargingPower = "Charging power",
         TooltipPowers = (consumption, charging) => $"Consumption {consumption} · charging {charging}",
 
+        TimeLeft = duration => $"≈ {duration} left",
+        TimeToFull = duration => $"Full in ≈ {duration}",
+        TooltipTimeLeft = duration => $"≈ {duration} left",
+        TooltipTimeToFull = duration => $"full in ≈ {duration}",
+        DischargeLimitReached = "Discharge limit reached",
+        Minutes = m => $"{m} min",
+        HoursMinutes = (h, m) => $"{h} h {m} min",
+        Hours = h => $"{h} h",
+        DaysHours = (d, h) => h == 0 ? $"{d} d" : $"{d} d {h} h",
+
         NotConfigured = "No battery selected",
         Connecting = "Connecting…",
         Online = "Online",
@@ -31,6 +41,9 @@ internal static class English
         PollInterval = "Poll interval, s",
         WarnAt = "Warn at, %",
         CriticalLevel = "Critical level, %",
+        DischargeDepth = "Discharge depth (DOD), %",
+        DischargeDepthHint = "The same value as in the Marstek app (88 % by default). The battery stops discharging " +
+                             "at 100 − DOD %, so the time left is counted down to that level.",
         Language = "Language",
         SystemLanguage = "System default",
         StartWithWindows = "Start with Windows",
@@ -49,6 +62,7 @@ internal static class English
         InvalidInterval = (min, max) => $"Poll interval must be {min}–{max} seconds (the battery can't keep up with faster polling)",
         InvalidThresholds = "Thresholds must be 0–95 % (0 — disabled)",
         CriticalNotBelowLow = "The critical level must be below the warning threshold",
+        InvalidDischargeDepth = (min, max) => $"Discharge depth must be {min}–{max} %, the same as set on the battery",
         StartupFailed = error => $"Marstek Monitor failed to start:\n{error}",
 
         Open = "Open",

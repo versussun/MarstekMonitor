@@ -44,10 +44,29 @@ public class MonitorStateTests
     }
 
     [Fact]
+    public void Backup_socket_load_passing_through_from_the_grid_is_not_charging()
+    {
+        var state = Base with { OffGridPowerW = 100, GridPowerW = 740, PvPowerW = 0 };
+
+        Assert.Equal(100, state.ConsumptionW);
+        Assert.Equal(640, state.ChargeInputW);
+        Assert.Equal(640, state.BatteryPowerW);
+    }
+
+    [Fact]
+    public void Discharging_battery_power_is_negative()
+    {
+        var state = Base with { OffGridPowerW = 173, GridPowerW = 0, PvPowerW = 0 };
+
+        Assert.Equal(-173, state.BatteryPowerW);
+    }
+
+    [Fact]
     public void Without_es_data_powers_are_unknown()
     {
         Assert.False(Base.HasPowerData);
         Assert.Null(Base.ConsumptionW);
         Assert.Null(Base.ChargeInputW);
+        Assert.Null(Base.BatteryPowerW);
     }
 }

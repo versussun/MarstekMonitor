@@ -63,7 +63,16 @@ public sealed record MonitorState(
     public double? ConsumptionW =>
         HasPowerData ? Math.Max(0, OffGridPowerW ?? 0) + Math.Max(0, -(GridPowerW ?? 0)) : null;
 
-    /// <summary>How much power the battery is taking in for charging: from the grid plus from solar, W.</summary>
-    public double? ChargeInputW =>
-        HasPowerData ? Math.Max(0, GridPowerW ?? 0) + Math.Max(0, PvPowerW ?? 0) : null;
+    /// <summary>
+    /// Net power into the battery, W: positive — charging, negative — discharging.
+    /// Grid import plus solar minus the backup socket load (which passes through the battery's inverter).
+    /// </summary>
+    public double? BatteryPowerW =>
+        HasPowerData ? (GridPowerW ?? 0) + (PvPowerW ?? 0) - (OffGridPowerW ?? 0) : null;
+
+    /// <summary>How much power goes into the battery for charging, W.</summary>
+    public double? ChargeInputW => BatteryPowerW is { } power ? Math.Max(0, power) : null;
+
+    /// <summary>Time until the discharge limit or until full; null — idle or unknown.</summary>
+    public RuntimeEstimate? Estimate { get; init; }
 }

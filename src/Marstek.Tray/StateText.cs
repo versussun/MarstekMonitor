@@ -38,6 +38,40 @@ internal static class StateText
     public static string Powers(MonitorState state) =>
         state.HasPowerData ? T.TooltipPowers(Power(state.ConsumptionW), Power(state.ChargeInputW)) : "";
 
+    /// <summary>"≈ 22 h left" / "Full in ≈ 4 h 40 min"; empty when idle, unknown or the data is not fresh.</summary>
+    public static string Estimate(MonitorState state) => FormatEstimate(state, T.TimeLeft, T.TimeToFull);
+
+    /// <summary>
+    /// A rounded duration: the estimate depends on a load that keeps changing, so minutes are shown
+    /// only for short times — "45 min", "4 h 40 min" (5-minute steps), "22 h", "3 d 4 h".
+    /// </summary>
+    public static string Duration(TimeSpan time)
+    {
+        if (time.TotalMinutes < 59.5)
+            return T.Minutes(Math.Max(1, (int)Math.Round(time.TotalMinutes)));
+
+        if (time.TotalHours < 10)
+        {
+            var minutes = (int)(Math.Round(time.TotalMinutes / 5) * 5);
+            return minutes % 60 == 0 ? T.Hours(minutes / 60) : T.HoursMinutes(minutes / 60, minutes % 60);
+        }
+
+        var hours = (int)Math.Round(time.TotalHours);
+        return hours < 48 ? T.Hours(hours) : T.DaysHours(hours / 24, hours % 24);
+    }
+
+    private static string FormatEstimate(MonitorState state, Func<string, string> timeLeft, Func<string, string> timeToFull)
+    {
+        if (state.Connection != ConnectionStatus.Online || state.Estimate is not { } estimate) return "";
+
+        return estimate.Kind switch
+        {
+            EstimateKind.UntilEmpty when estimate.Time <= TimeSpan.Zero => T.DischargeLimitReached,
+            EstimateKind.UntilEmpty => timeLeft(Duration(estimate.Time)),
+            _ => timeToFull(Duration(estimate.Time)),
+        };
+    }
+
     public static string Connection(MonitorState state) => state.Connection switch
     {
         ConnectionStatus.NotConfigured => T.NotConfigured,
@@ -61,6 +95,8 @@ internal static class StateText
             var head = $"Marstek: {Soc(state)}";
             var trend = Trend(state.Trend);
             if (trend.Length > 0) head += $", {trend}";
+            var estimate = FormatEstimate(state, T.TooltipTimeLeft, T.TooltipTimeToFull);
+            if (estimate.Length > 0) head += $", {estimate.ToLower(CultureInfo.CurrentCulture)}";
 
             var lines = new List<string> { head };
             var energy = Energy(state);

@@ -20,10 +20,10 @@ internal static class PreviewRenderer
     [
         ("connecting", MonitorState.Connecting),
         ("100", Online(100, 5120, ChargeTrend.Idle)),
-        ("87", Online(87, 4454, ChargeTrend.Discharging) with { OffGridPowerW = 173, GridPowerW = 0, PvPowerW = 0 }),
-        ("42", Online(42, 2150, ChargeTrend.Charging) with { OffGridPowerW = 0, GridPowerW = 640, PvPowerW = 0 }),
-        ("18", Online(18, 920, ChargeTrend.Discharging)),
-        ("5", Online(5, 256, ChargeTrend.Discharging)),
+        ("87", Estimated(Online(87, 4454, ChargeTrend.Discharging) with { OffGridPowerW = 173, GridPowerW = 0, PvPowerW = 0 })),
+        ("42", Estimated(Online(42, 2150, ChargeTrend.Charging) with { OffGridPowerW = 0, GridPowerW = 640, PvPowerW = 0 })),
+        ("18", Estimated(Online(18, 920, ChargeTrend.Discharging) with { OffGridPowerW = 1200, GridPowerW = 0, PvPowerW = 0 })),
+        ("5", Estimated(Online(5, 256, ChargeTrend.Discharging) with { OffGridPowerW = 90, GridPowerW = 0, PvPowerW = 0 })),
         ("offline", Online(63, 3225, ChargeTrend.Unknown) with { Connection = ConnectionStatus.Offline }),
         ("none", MonitorState.NotConfigured),
     ];
@@ -44,6 +44,7 @@ internal static class PreviewRenderer
             RenderWindow(Path.Combine(directory, $"window{suffix}.png"), Samples[2].State);
             RenderWindow(Path.Combine(directory, $"window-charging{suffix}.png"), Samples[3].State);
             RenderWindow(Path.Combine(directory, $"window-offline{suffix}.png"), Samples[6].State);
+            RenderWindow(Path.Combine(directory, $"window-low{suffix}.png"), Samples[4].State);
             WriteTexts(Path.Combine(directory, $"texts-{language.Code}.txt"));
         }
 
@@ -76,6 +77,10 @@ internal static class PreviewRenderer
             new(AlertKind.ConnectionLost, LastSeen: SampleTime),
             new(AlertKind.ConnectionLost),
         ];
+        foreach (var hours in new[] { 0.3, 0.99, 1.0, 4.64, 9.99, 22.2, 47.6, 75.0 })
+            lines.Add($"[{hours} h] {StateText.Duration(TimeSpan.FromHours(hours))}");
+        lines.Add("");
+
         foreach (var alert in alerts)
             lines.Add($"[{alert.Kind}] {StateText.AlertTitle(alert)} — {StateText.AlertMessage(alert)}");
 
@@ -84,6 +89,12 @@ internal static class PreviewRenderer
 
     private static MonitorState Online(double soc, double remainingWh, ChargeTrend trend) =>
         new(ConnectionStatus.Online, soc, remainingWh, 5120, 24, trend, SampleTime, null);
+
+    /// <summary>Adds the time estimate the way the monitor does, with the factory DOD of 88 %.</summary>
+    private static MonitorState Estimated(MonitorState state) =>
+        new RuntimeEstimator().Update(state, 88) is { } reading
+            ? state with { Trend = reading.Trend, Estimate = reading.Estimate }
+            : state;
 
     /// <summary>Rows are 16/20/24/32 px sizes: actual size on the left, ×4 zoom on the right.</summary>
     private static void RenderIconSheet(string path)

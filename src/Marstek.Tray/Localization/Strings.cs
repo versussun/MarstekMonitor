@@ -24,6 +24,17 @@ internal sealed class Strings
     /// <summary>(consumption, charging) → the power line of the tray tooltip.</summary>
     public required Func<string, string, string> TooltipPowers { get; init; }
 
+    // Time estimate; the argument is a duration formatted with the strings below
+    public required Func<string, string> TimeLeft { get; init; }
+    public required Func<string, string> TimeToFull { get; init; }
+    public required Func<string, string> TooltipTimeLeft { get; init; }
+    public required Func<string, string> TooltipTimeToFull { get; init; }
+    public required string DischargeLimitReached { get; init; }
+    public required Func<int, string> Minutes { get; init; }
+    public required Func<int, int, string> HoursMinutes { get; init; }
+    public required Func<int, string> Hours { get; init; }
+    public required Func<int, int, string> DaysHours { get; init; }
+
     // Connection
     public required string NotConfigured { get; init; }
     public required string Connecting { get; init; }
@@ -42,6 +53,8 @@ internal sealed class Strings
     public required string PollInterval { get; init; }
     public required string WarnAt { get; init; }
     public required string CriticalLevel { get; init; }
+    public required string DischargeDepth { get; init; }
+    public required string DischargeDepthHint { get; init; }
     public required string Language { get; init; }
     public required string SystemLanguage { get; init; }
     public required string StartWithWindows { get; init; }
@@ -61,6 +74,7 @@ internal sealed class Strings
     public required Func<int, int, string> InvalidInterval { get; init; }
     public required string InvalidThresholds { get; init; }
     public required string CriticalNotBelowLow { get; init; }
+    public required Func<int, int, string> InvalidDischargeDepth { get; init; }
     public required Func<string, string> StartupFailed { get; init; }
 
     // Tray menu

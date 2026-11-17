@@ -10,6 +10,10 @@ public sealed class AppSettings
 {
     public const int MinIntervalSeconds = 30;
 
+    /// <summary>DOD range accepted by the battery (DOD.SET in the Local API).</summary>
+    public const int MinDischargeDepth = 30;
+    public const int MaxDischargeDepth = 88;
+
     private static readonly JsonSerializerOptions JsonOptions = new() { WriteIndented = true };
 
     public static string FilePath { get; } = Path.Combine(
@@ -20,6 +24,9 @@ public sealed class AppSettings
     public int PollIntervalSeconds { get; set; } = 60;
     public int LowPercent { get; set; } = 20;
     public int CriticalPercent { get; set; } = 10;
+
+    /// <summary>Discharge depth set on the battery, %: it stops discharging at 100 − DOD %. 88 is the factory default.</summary>
+    public int DischargeDepthPercent { get; set; } = MaxDischargeDepth;
 
     /// <summary>Interface language code ("en", "uk"); null — same as Windows.</summary>
     public string? Language { get; set; }
@@ -47,6 +54,10 @@ public sealed class AppSettings
 
     public MonitorSettings? ToMonitorSettings() =>
         IPAddress.TryParse(DeviceIp, out var ip)
-            ? new MonitorSettings(ip, DevicePort, TimeSpan.FromSeconds(Math.Max(MinIntervalSeconds, PollIntervalSeconds)))
+            ? new MonitorSettings(
+                ip,
+                DevicePort,
+                TimeSpan.FromSeconds(Math.Max(MinIntervalSeconds, PollIntervalSeconds)),
+                Math.Clamp(DischargeDepthPercent, MinDischargeDepth, MaxDischargeDepth))
             : null;
 }

@@ -59,6 +59,8 @@ public partial class MainWindow : Window
         SocText.Opacity = state.Connection == ConnectionStatus.Online ? 1 : 0.55;
         TrendText.Text = Capitalize(StateText.Trend(state.Trend));
         EnergyText.Text = StateText.Energy(state);
+        EstimateText.Text = StateText.Estimate(state);
+        EstimateText.Visibility = EstimateText.Text.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
         StatusText.Text = StateText.Connection(state);
         SocBar.Value = state.Soc ?? 0;
         SocBar.Foreground = LevelBrush(state, App.Current.Settings.LowPercent);
@@ -82,6 +84,9 @@ public partial class MainWindow : Window
         IntervalLabel.Text = T.PollInterval;
         LowLabel.Text = T.WarnAt;
         CriticalLabel.Text = T.CriticalLevel;
+        DodLabel.Text = T.DischargeDepth;
+        DodLabel.ToolTip = T.DischargeDepthHint;
+        DodBox.ToolTip = T.DischargeDepthHint;
         LanguageLabel.Text = T.Language;
         AutoStartBox.Content = T.StartWithWindows;
         SaveButton.Content = T.Save;
@@ -216,6 +221,7 @@ public partial class MainWindow : Window
         IntervalBox.Text = settings.PollIntervalSeconds.ToString();
         LowBox.Text = settings.LowPercent.ToString();
         CriticalBox.Text = settings.CriticalPercent.ToString();
+        DodBox.Text = settings.DischargeDepthPercent.ToString();
     }
 
     private bool TryReadSettings(out AppSettings settings, out string error)
@@ -248,6 +254,11 @@ public partial class MainWindow : Window
             error = T.CriticalNotBelowLow;
             return false;
         }
+        if (!TryReadInt(DodBox, AppSettings.MinDischargeDepth, AppSettings.MaxDischargeDepth, out var dischargeDepth))
+        {
+            error = T.InvalidDischargeDepth(AppSettings.MinDischargeDepth, AppSettings.MaxDischargeDepth);
+            return false;
+        }
 
         settings = new AppSettings
         {
@@ -256,6 +267,7 @@ public partial class MainWindow : Window
             PollIntervalSeconds = interval,
             LowPercent = low,
             CriticalPercent = critical,
+            DischargeDepthPercent = dischargeDepth,
             Language = App.Current.Settings.Language, // changed by the language list, not by the Save button
         };
         return true;

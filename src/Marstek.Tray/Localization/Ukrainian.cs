@@ -15,6 +15,16 @@ internal static class Ukrainian
         ChargingPower = "Потужність заряду",
         TooltipPowers = (consumption, charging) => $"Споживання {consumption} · заряд {charging}",
 
+        TimeLeft = duration => $"Вистачить на ≈ {duration}",
+        TimeToFull = duration => $"До повного заряду ≈ {duration}",
+        TooltipTimeLeft = duration => $"ще ≈ {duration}",
+        TooltipTimeToFull = duration => $"до повного ≈ {duration}",
+        DischargeLimitReached = "Досягнуто межі розряду",
+        Minutes = m => $"{m} хв",
+        HoursMinutes = (h, m) => $"{h} год {m} хв",
+        Hours = h => $"{h} год",
+        DaysHours = (d, h) => h == 0 ? $"{d} дн" : $"{d} дн {h} год",
+
         NotConfigured = "Батарею не вибрано",
         Connecting = "Підключення…",
         Online = "На зв’язку",
@@ -31,6 +41,9 @@ internal static class Ukrainian
         PollInterval = "Інтервал опитування, с",
         WarnAt = "Попереджати при, %",
         CriticalLevel = "Критичний рівень, %",
+        DischargeDepth = "Глибина розряду (DOD), %",
+        DischargeDepthHint = "Те саме значення, що в застосунку Marstek (за замовчуванням 88 %). Батарея припиняє " +
+                             "розряд на рівні 100 − DOD %, тому час роботи рахується до цього рівня.",
         Language = "Мова",
         SystemLanguage = "Як у системі",
         StartWithWindows = "Запускати разом з Windows",
@@ -49,6 +62,7 @@ internal static class Ukrainian
         InvalidInterval = (min, max) => $"Інтервал опитування — від {min} до {max} секунд (частіше батарея не встигає відповідати)",
         InvalidThresholds = "Пороги — від 0 до 95 % (0 — вимкнено)",
         CriticalNotBelowLow = "Критичний рівень має бути нижчим за поріг попередження",
+        InvalidDischargeDepth = (min, max) => $"Глибина розряду — від {min} до {max} %, як налаштовано на батареї",
         StartupFailed = error => $"Не вдалося запустити Marstek Monitor:\n{error}",
 
         Open = "Відкрити",
