@@ -35,7 +35,7 @@ internal static class TrayIconRenderer
 
     /// <summary>Appearance key: if it hasn't changed, the icon doesn't need redrawing.</summary>
     public static string Key(MonitorState state, int lowPercent, int size, bool lightTaskbar) =>
-        $"{Label(state)}|{GetLevel(state, lowPercent)}|{IsCharging(state)}|{size}|{lightTaskbar}";
+        $"{Label(state)}|{GetLevel(state, lowPercent)}|{OnGridPower(state)}|{size}|{lightTaskbar}";
 
     public static Icon RenderIcon(MonitorState state, int lowPercent, int size, bool lightTaskbar)
     {
@@ -76,7 +76,7 @@ internal static class TrayIconRenderer
         g.TextRenderingHint = TextRenderingHint.AntiAliasGridFit;
         g.Clear(Color.Transparent);
 
-        var charging = IsCharging(state);
+        var onGrid = OnGridPower(state);
         var geometry = BatteryGeometry.For(size);
 
         using (var nubBrush = new SolidBrush(edge))
@@ -99,9 +99,10 @@ internal static class TrayIconRenderer
             g.DrawPath(pen, outlinePath);
         }
 
-        // Charging: a light yellow lightning bolt in front of the battery, the full height of the icon
-        // (it sticks out past the battery's edges), with the digits on top of it.
-        if (charging)
+        // On grid power (charging, or full with the grid powering the socket): a light yellow lightning
+        // bolt in front of the battery, the full height of the icon (it sticks out past the battery's
+        // edges), with the digits on top of it. No bolt during an outage.
+        if (onGrid)
         {
             var boltWidth = size * 0.62f;
             var center = geometry.Body.X + geometry.Body.Width / 2;
@@ -117,8 +118,9 @@ internal static class TrayIconRenderer
         return bitmap;
     }
 
-    private static bool IsCharging(MonitorState state) =>
-        state.Connection == ConnectionStatus.Online && state.Trend == ChargeTrend.Charging;
+    private static bool OnGridPower(MonitorState state) =>
+        state.Connection == ConnectionStatus.Online &&
+        (state.GridPresent == true || state.Trend == ChargeTrend.Charging);
 
     /// <summary>A lightning bolt filling the given rectangle.</summary>
     private static void DrawBolt(Graphics g, RectangleF area, int size)
