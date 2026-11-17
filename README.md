@@ -10,9 +10,8 @@ local network and only reads data — it never changes modes, DOD or any other b
 - The tray icon is a battery outline with the percentage inside: green ≥ 50 %, amber < 50 %, gray when offline;
   at or below the warning threshold the whole battery turns red. Colors adapt to a light or dark taskbar.
 - Current consumption and charging power (W) in the window and the tooltip:
-  consumption is the load on the backup (off-grid) socket plus power fed into the house grid,
-  charging power is what actually goes into the battery: grid import (plus solar, if it has a panel input)
-  minus the backup socket load that passes through to the socket.
+  consumption is the load on the backup (off-grid) socket plus power the battery feeds into the house,
+  charging power is what the battery takes from the grid (plus solar, if it has a panel input).
 - Time estimate: how long the battery will last at the current load, or how long until it is full
   while charging. It is based on the current power (smoothed over a few polls) and counts down to the
   discharge limit: set "Discharge depth (DOD)" to the same value as in the Marstek app (88 % by default,
@@ -110,7 +109,12 @@ tests/
 - Replies go to the port the request came from, so the app listens on a random port.
 - Some requests get lost — the client retries them; poll no more often than every 30 seconds.
 - `soc` arrives as a number although the documentation describes it as a string; the parser accepts both.
-- `ES.GetStatus` has no `bat_power`, so the battery power is computed as grid import + solar − backup socket load,
-  and charging/discharging is taken from its sign. Without ES data the app falls back to changes in the remaining Wh.
-- `bat_capacity` (remaining Wh) moves in steps and lags behind a change of load, so the time estimate uses power instead.
-- `ongrid_power` is positive when drawing from the grid; `offgrid_power` is the backup socket load.
+- Powers are signed from the battery's point of view: `ongrid_power` is negative while the battery charges
+  from the grid and positive while it feeds the house. `offgrid_power` is the backup socket load.
+- With the grid present, the backup socket runs straight from the grid: its load is not part of `ongrid_power`
+  and does not drain the battery. During an outage the battery feeds it. Both cases read the same
+  (`ongrid_power` 0, `offgrid_power` = load), so the app tells them apart by whether the remaining Wh goes down;
+  until it knows, it shows no direction and no time estimate.
+- `ES.GetStatus` has no `bat_power`, so the battery power is worked out from the above. Without ES data the app
+  falls back to changes in the remaining Wh.
+- `bat_capacity` (remaining Wh) moves in steps and lags behind a change of load, so the time estimate uses power.

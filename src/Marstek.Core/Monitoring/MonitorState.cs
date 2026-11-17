@@ -46,12 +46,16 @@ public sealed record MonitorState(
     /// <summary>Whether there is any charge data at all.</summary>
     public bool HasData => Soc is not null;
 
-    // Power flows from ES.GetStatus. null — the firmware did not respond or did not send the field.
+    // Power flows from ES.GetStatus, from the battery's point of view. null — the firmware did not respond
+    // or did not send the field. Observed on a Venus E 3.0 (FW 150):
+    //   outage:                   ongrid 0,     offgrid = load — the battery feeds the backup socket;
+    //   grid present, full:       ongrid 0,     offgrid = load — the socket runs straight from the grid;
+    //   grid present, charging:   ongrid −1483, offgrid = load — the load is not part of ongrid.
 
-    /// <summary>Load on the backup (off-grid) socket, W.</summary>
+    /// <summary>Load on the backup (off-grid) socket, W. With the grid present it is powered by the grid, not the battery.</summary>
     public double? OffGridPowerW { get; init; }
 
-    /// <summary>Exchange with the grid through the grid port, W: positive — drawing from the grid, negative — feeding into it.</summary>
+    /// <summary>Power through the grid port, W: negative — the battery charges from the grid, positive — it feeds the house.</summary>
     public double? GridPowerW { get; init; }
 
     /// <summary>Solar panel power, W (Venus E has no panel input, so it is always 0).</summary>
@@ -59,19 +63,13 @@ public sealed record MonitorState(
 
     public bool HasPowerData => OffGridPowerW is not null || GridPowerW is not null || PvPowerW is not null;
 
-    /// <summary>Current consumption: backup socket load plus power fed into the house grid, W.</summary>
+    /// <summary>Current consumption: backup socket load plus power the battery feeds into the house, W.</summary>
     public double? ConsumptionW =>
-        HasPowerData ? Math.Max(0, OffGridPowerW ?? 0) + Math.Max(0, -(GridPowerW ?? 0)) : null;
+        HasPowerData ? Math.Max(0, OffGridPowerW ?? 0) + Math.Max(0, GridPowerW ?? 0) : null;
 
-    /// <summary>
-    /// Net power into the battery, W: positive — charging, negative — discharging.
-    /// Grid import plus solar minus the backup socket load (which passes through the battery's inverter).
-    /// </summary>
-    public double? BatteryPowerW =>
-        HasPowerData ? (GridPowerW ?? 0) + (PvPowerW ?? 0) - (OffGridPowerW ?? 0) : null;
-
-    /// <summary>How much power goes into the battery for charging, W.</summary>
-    public double? ChargeInputW => BatteryPowerW is { } power ? Math.Max(0, power) : null;
+    /// <summary>Charging power: what the battery takes from the grid plus solar, W.</summary>
+    public double? ChargeInputW =>
+        HasPowerData ? Math.Max(0, -(GridPowerW ?? 0)) + Math.Max(0, PvPowerW ?? 0) : null;
 
     /// <summary>Time until the discharge limit or until full; null — idle or unknown.</summary>
     public RuntimeEstimate? Estimate { get; init; }

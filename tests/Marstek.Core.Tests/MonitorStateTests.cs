@@ -18,18 +18,19 @@ public class MonitorStateTests
     }
 
     [Fact]
-    public void Grid_import_is_charge_input()
+    public void Negative_grid_power_is_charging_not_consumption()
     {
-        var state = Base with { OffGridPowerW = 0, GridPowerW = 640, PvPowerW = 0 };
+        // Charging from the grid with ~150 W on the backup socket: the app used to show 1633 W of consumption.
+        var state = Base with { OffGridPowerW = 150, GridPowerW = -1483, PvPowerW = 0 };
 
-        Assert.Equal(640, state.ChargeInputW);
-        Assert.Equal(0, state.ConsumptionW);
+        Assert.Equal(1483, state.ChargeInputW);
+        Assert.Equal(150, state.ConsumptionW);
     }
 
     [Fact]
-    public void Grid_export_counts_as_consumption()
+    public void Power_fed_into_the_house_counts_as_consumption()
     {
-        var state = Base with { OffGridPowerW = 50, GridPowerW = -300 };
+        var state = Base with { OffGridPowerW = 50, GridPowerW = 300 };
 
         Assert.Equal(350, state.ConsumptionW);
         Assert.Equal(0, state.ChargeInputW);
@@ -38,27 +39,9 @@ public class MonitorStateTests
     [Fact]
     public void Solar_adds_to_charge_input()
     {
-        var state = Base with { GridPowerW = 200, PvPowerW = 150 };
+        var state = Base with { GridPowerW = -200, PvPowerW = 150 };
 
         Assert.Equal(350, state.ChargeInputW);
-    }
-
-    [Fact]
-    public void Backup_socket_load_passing_through_from_the_grid_is_not_charging()
-    {
-        var state = Base with { OffGridPowerW = 100, GridPowerW = 740, PvPowerW = 0 };
-
-        Assert.Equal(100, state.ConsumptionW);
-        Assert.Equal(640, state.ChargeInputW);
-        Assert.Equal(640, state.BatteryPowerW);
-    }
-
-    [Fact]
-    public void Discharging_battery_power_is_negative()
-    {
-        var state = Base with { OffGridPowerW = 173, GridPowerW = 0, PvPowerW = 0 };
-
-        Assert.Equal(-173, state.BatteryPowerW);
     }
 
     [Fact]
@@ -67,6 +50,5 @@ public class MonitorStateTests
         Assert.False(Base.HasPowerData);
         Assert.Null(Base.ConsumptionW);
         Assert.Null(Base.ChargeInputW);
-        Assert.Null(Base.BatteryPowerW);
     }
 }

@@ -20,6 +20,7 @@ public sealed record PowerReading(ChargeTrend Trend, RuntimeEstimate? Estimate);
 /// Estimates how long the battery will last, or how long until it is full, from the power flows
 /// of ES.GetStatus. The power is used rather than changes in remaining Wh: bat_capacity moves in
 /// steps and lags behind, while the power reflects a change of load (a kettle, the grid back) at once.
+/// The Wh trend is only needed to tell an outage from a grid bypass of the backup socket.
 /// </summary>
 public sealed class RuntimeEstimator
 {
@@ -38,13 +39,20 @@ public sealed class RuntimeEstimator
     public double SmoothWithinShare { get; init; } = 0.3;
 
     /// <summary>Returns null when the state has no power data (the caller falls back to the Wh trend).</summary>
+    /// <param name="state">The new state; its Trend must still be the remaining-Wh trend.</param>
     /// <param name="dischargeDepthPercent">DOD set on the battery: it stops discharging at 100 − DOD %.</param>
     public PowerReading? Update(MonitorState state, int dischargeDepthPercent)
     {
-        if (state.BatteryPowerW is not { } power)
+        if (!state.HasPowerData)
         {
             _smoothedW = null;
             return null;
+        }
+
+        if (NetBatteryPower(state) is not { } power)
+        {
+            _smoothedW = null;
+            return new PowerReading(ChargeTrend.Unknown, null);
         }
 
         var watts = Smooth(power);
@@ -69,6 +77,33 @@ public sealed class RuntimeEstimator
     }
 
     public void Reset() => _smoothedW = null;
+
+    /// <summary>
+    /// Net power into the battery, W: positive — charging, negative — discharging; null — not known yet.
+    /// </summary>
+    private double? NetBatteryPower(MonitorState state)
+    {
+        var grid = state.GridPowerW ?? 0;
+        var solar = Math.Max(0, state.PvPowerW ?? 0);
+        var backupLoad = Math.Max(0, state.OffGridPowerW ?? 0);
+
+        // The grid port is working, so the grid is present and the backup socket runs straight from it.
+        if (Math.Abs(grid) >= IdleBelowW)
+            return solar - grid;
+
+        if (backupLoad < IdleBelowW)
+            return solar;
+
+        // Only the backup socket draws power. The readings are the same whether the battery feeds it
+        // (an outage) or the grid does (the battery is idle), so the remaining Wh decides:
+        // it goes down only in the first case.
+        return state.Trend switch
+        {
+            ChargeTrend.Discharging => solar - backupLoad,
+            ChargeTrend.Unknown => null,
+            _ => solar,
+        };
+    }
 
     private double Smooth(double power)
     {
