@@ -1,0 +1,78 @@
+namespace Marstek.Tray.Localization;
+
+/// <summary>
+/// All interface texts in one language. Every property is required,
+/// so a language that misses a string does not compile.
+/// </summary>
+internal sealed class Strings
+{
+    // Units
+    public required string Watt { get; init; }
+    public required string WattHour { get; init; }
+
+    // Battery state
+    public required string Charging { get; init; }
+    public required string Discharging { get; init; }
+    public required string Idle { get; init; }
+
+    /// <summary>(remaining, rated, unit) → "4454 of 5120 Wh".</summary>
+    public required Func<string, string, string, string> EnergyOf { get; init; }
+
+    public required string Consumption { get; init; }
+    public required string ChargingPower { get; init; }
+
+    /// <summary>(consumption, charging) → the power line of the tray tooltip.</summary>
+    public required Func<string, string, string> TooltipPowers { get; init; }
+
+    // Connection
+    public required string NotConfigured { get; init; }
+    public required string Connecting { get; init; }
+    public required string Online { get; init; }
+    public required Func<DateTime, string> UpdatedAt { get; init; }
+    public required string NoResponse { get; init; }
+    public required Func<DateTime, string> NoResponseDataFrom { get; init; }
+    public required string Offline { get; init; }
+    public required Func<DateTime, string> OfflineSince { get; init; }
+
+    // Settings
+    public required string Settings { get; init; }
+    public required string BatteryIp { get; init; }
+    public required string Find { get; init; }
+    public required string Port { get; init; }
+    public required string PollInterval { get; init; }
+    public required string WarnAt { get; init; }
+    public required string CriticalLevel { get; init; }
+    public required string Language { get; init; }
+    public required string SystemLanguage { get; init; }
+    public required string StartWithWindows { get; init; }
+    public required string Save { get; init; }
+
+    // Messages in the window
+    public required string Saved { get; init; }
+    public required Func<string, string> CouldNotSave { get; init; }
+    public required Func<string, string> CouldNotChangeAutostart { get; init; }
+    public required string Searching { get; init; }
+    public required string BatteryNotFound { get; init; }
+    public required Func<string, string> FoundOne { get; init; }
+    public required Func<string, string> FoundSeveral { get; init; }
+    public required Func<string, string> SearchFailed { get; init; }
+    public required string InvalidIp { get; init; }
+    public required string InvalidPort { get; init; }
+    public required Func<int, int, string> InvalidInterval { get; init; }
+    public required string InvalidThresholds { get; init; }
+    public required string CriticalNotBelowLow { get; init; }
+    public required Func<string, string> StartupFailed { get; init; }
+
+    // Tray menu
+    public required string Open { get; init; }
+    public required string RefreshNow { get; init; }
+    public required string Exit { get; init; }
+
+    // Notifications
+    public required Func<double, string> LowChargeTitle { get; init; }
+    public required Func<int, string> LowChargeMessage { get; init; }
+    public required Func<double, string> CriticalChargeTitle { get; init; }
+    public required Func<int, string> CriticalChargeMessage { get; init; }
+    public required string ConnectionLostTitle { get; init; }
+    public required Func<DateTime?, string> ConnectionLostMessage { get; init; }
+}

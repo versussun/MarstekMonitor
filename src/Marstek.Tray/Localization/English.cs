@@ -1,0 +1,66 @@
+namespace Marstek.Tray.Localization;
+
+internal static class English
+{
+    public static Strings Strings { get; } = new()
+    {
+        Watt = "W",
+        WattHour = "Wh",
+
+        Charging = "charging",
+        Discharging = "discharging",
+        Idle = "idle",
+        EnergyOf = (remaining, rated, unit) => $"{remaining} of {rated} {unit}",
+        Consumption = "Consumption",
+        ChargingPower = "Charging power",
+        TooltipPowers = (consumption, charging) => $"Consumption {consumption} · charging {charging}",
+
+        NotConfigured = "No battery selected",
+        Connecting = "Connecting…",
+        Online = "Online",
+        UpdatedAt = t => $"Updated at {t:HH:mm:ss}",
+        NoResponse = "No response",
+        NoResponseDataFrom = t => $"No response, data from {t:HH:mm}",
+        Offline = "No connection to the battery",
+        OfflineSince = t => $"Offline since {t:HH:mm}",
+
+        Settings = "Settings",
+        BatteryIp = "Battery IP",
+        Find = "Find",
+        Port = "Port",
+        PollInterval = "Poll interval, s",
+        WarnAt = "Warn at, %",
+        CriticalLevel = "Critical level, %",
+        Language = "Language",
+        SystemLanguage = "System default",
+        StartWithWindows = "Start with Windows",
+        Save = "Save",
+
+        Saved = "Saved",
+        CouldNotSave = error => $"Could not save: {error}",
+        CouldNotChangeAutostart = error => $"Could not change autostart: {error}",
+        Searching = "Searching for the battery on the network…",
+        BatteryNotFound = "Battery not found. Enter its IP manually — you can find it in your router or the Marstek app.",
+        FoundOne = name => $"Found {name}.",
+        FoundSeveral = names => $"Found several: {names}. The first one is selected.",
+        SearchFailed = error => $"Search failed: {error}",
+        InvalidIp = "Enter the battery IP, e.g. 192.168.1.63",
+        InvalidPort = "Port must be a number from 1 to 65535",
+        InvalidInterval = (min, max) => $"Poll interval must be {min}–{max} seconds (the battery can't keep up with faster polling)",
+        InvalidThresholds = "Thresholds must be 0–95 % (0 — disabled)",
+        CriticalNotBelowLow = "The critical level must be below the warning threshold",
+        StartupFailed = error => $"Marstek Monitor failed to start:\n{error}",
+
+        Open = "Open",
+        RefreshNow = "Refresh now",
+        Exit = "Exit",
+
+        LowChargeTitle = soc => $"Low battery: {soc:0} %",
+        LowChargeMessage = threshold => $"Charge has dropped to the {threshold} % threshold.",
+        CriticalChargeTitle = soc => $"Battery almost empty: {soc:0} %",
+        CriticalChargeMessage = threshold => $"Charge has dropped to the critical level ({threshold} %).",
+        ConnectionLostTitle = "Battery connection lost",
+        ConnectionLostMessage = lastSeen =>
+            $"Marstek has not responded{(lastSeen is { } t ? $" since {t:HH:mm}" : "")}. Check the battery's Wi-Fi and your network.",
+    };
+}

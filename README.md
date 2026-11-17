@@ -18,6 +18,9 @@ local network and only reads data — it never changes modes, DOD or any other b
 - A window with status and settings; the close button hides it to the tray, quit with "Exit" in the icon menu.
 - Start with Windows (checkbox in the window or in the icon menu).
 - Finds the battery on the network by itself on first run.
+- Interface in English and Ukrainian. By default it follows the Windows display language
+  (Ukrainian Windows → Ukrainian, anything else → English); the language can be changed in the window
+  and switches immediately, without a restart.
 
 ## Build and run
 
@@ -68,8 +71,15 @@ dotnet run -- watch 192.168.1.63 --local-port 0 --interval 60
 
 ## Development
 
-`MarstekMonitor.exe --preview <folder>` renders tray icons for various states and window snapshots —
-handy for checking the look without a battery.
+`MarstekMonitor.exe --preview <folder>` renders tray icons for various states, window snapshots in every
+language, and `texts-<language>.txt` with all tooltips and notifications — handy for checking the look
+and proofreading a translation without a battery.
+
+### Adding a language
+
+Interface texts live in `src/Marstek.Tray/Localization`. Copy `English.cs` to a new file (e.g. `Polish.cs`),
+translate the strings and add the language to `Localizer.All`. Every string is a required property,
+so a translation that misses one does not compile. The command-line tool stays in English.
 
 The service commands called by the installer (`--exit`, `--enable-autostart`, `--remove-autostart`)
 write a log to `%LOCALAPPDATA%\MarstekMonitor\service.log`.

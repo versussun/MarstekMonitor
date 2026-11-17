@@ -3,6 +3,7 @@ using System.Windows;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using Marstek.Core.Monitoring;
+using Marstek.Tray.Localization;
 using Drawing = System.Drawing;
 
 namespace Marstek.Tray;
@@ -31,10 +32,54 @@ internal static class PreviewRenderer
     {
         Directory.CreateDirectory(directory);
         RenderIconSheet(Path.Combine(directory, "tray-icons.png"));
-        RenderWindow(Path.Combine(directory, "window.png"), Samples[2].State);
-        RenderWindow(Path.Combine(directory, "window-charging.png"), Samples[3].State);
-        RenderWindow(Path.Combine(directory, "window-offline.png"), Samples[6].State);
         File.WriteAllText(Path.Combine(directory, "tray-size.txt"), TrayIconRenderer.TraySize.ToString());
+
+        // Window, tooltips and notifications in every language: window.png, window-uk.png, texts-uk.txt...
+        foreach (var language in Localizer.All)
+        {
+            App.Current.Settings.Language = language.Code; // so the language list shows it as selected
+            Localizer.Set(language.Code);
+            var suffix = language.Code == "en" ? "" : "-" + language.Code;
+
+            RenderWindow(Path.Combine(directory, $"window{suffix}.png"), Samples[2].State);
+            RenderWindow(Path.Combine(directory, $"window-charging{suffix}.png"), Samples[3].State);
+            RenderWindow(Path.Combine(directory, $"window-offline{suffix}.png"), Samples[6].State);
+            WriteTexts(Path.Combine(directory, $"texts-{language.Code}.txt"));
+        }
+
+        // Live switch: the window opens in English and is switched to the last language while open.
+        App.Current.Settings.Language = Localizer.All[0].Code;
+        Localizer.Set(Localizer.All[0].Code);
+        RenderWindow(Path.Combine(directory, "window-switched.png"), Samples[2].State, whileOpen: () =>
+        {
+            App.Current.Settings.Language = Localizer.All[^1].Code;
+            Localizer.Set(Localizer.All[^1].Code);
+        });
+    }
+
+    /// <summary>Tooltips for every sample state plus every notification, to proofread a translation.</summary>
+    private static void WriteTexts(string path)
+    {
+        var lines = new List<string>();
+        foreach (var (name, state) in Samples)
+        {
+            var tooltip = StateText.Tooltip(state);
+            lines.Add($"[{name}] tooltip, {tooltip.Length} chars:");
+            lines.Add(tooltip);
+            lines.Add("");
+        }
+
+        Alert[] alerts =
+        [
+            new(AlertKind.LowCharge, 19, 20),
+            new(AlertKind.CriticalCharge, 9, 10),
+            new(AlertKind.ConnectionLost, LastSeen: SampleTime),
+            new(AlertKind.ConnectionLost),
+        ];
+        foreach (var alert in alerts)
+            lines.Add($"[{alert.Kind}] {StateText.AlertTitle(alert)} — {StateText.AlertMessage(alert)}");
+
+        File.WriteAllLines(path, lines);
     }
 
     private static MonitorState Online(double soc, double remainingWh, ChargeTrend trend) =>
@@ -83,7 +128,7 @@ internal static class PreviewRenderer
         sheet.Save(path, Drawing.Imaging.ImageFormat.Png);
     }
 
-    private static void RenderWindow(string path, MonitorState state)
+    private static void RenderWindow(string path, MonitorState state, Action? whileOpen = null)
     {
         var window = new MainWindow
         {
@@ -95,6 +140,7 @@ internal static class PreviewRenderer
         };
         window.Show();
         window.ShowState(state);
+        whileOpen?.Invoke();
         window.UpdateLayout();
 
         var content = (FrameworkElement)window.Content;

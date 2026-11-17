@@ -7,7 +7,11 @@ public enum AlertKind
     ConnectionLost,
 }
 
-public sealed record Alert(AlertKind Kind, string Title, string Message);
+/// <summary>A notification to show. The wording is up to the UI, so it can be localized.</summary>
+/// <param name="Soc">Charge when the alert fired, % (charge alerts).</param>
+/// <param name="ThresholdPercent">The threshold that was crossed, % (charge alerts).</param>
+/// <param name="LastSeen">When the battery last responded (connection alert).</param>
+public sealed record Alert(AlertKind Kind, double? Soc = null, int? ThresholdPercent = null, DateTime? LastSeen = null);
 
 /// <summary>
 /// Decides when to show a notification. Each warning fires once and is re-armed only after
@@ -49,9 +53,7 @@ public sealed class AlertTracker
         if (_offlineArmed && now - _notOnlineSince >= ConnectionLostAfter)
         {
             _offlineArmed = false;
-            var since = state.LastUpdated is { } last ? $" since {last:HH:mm}" : "";
-            return new Alert(AlertKind.ConnectionLost, "Battery connection lost",
-                $"Marstek has not responded{since}. Check the battery's Wi-Fi and your network.");
+            return new Alert(AlertKind.ConnectionLost, LastSeen: state.LastUpdated);
         }
 
         return null;
@@ -66,15 +68,13 @@ public sealed class AlertTracker
         {
             _criticalArmed = false;
             _lowArmed = false; // no need for the milder warning after the critical one
-            return new Alert(AlertKind.CriticalCharge, $"Battery almost empty: {soc:0} %",
-                $"Charge has dropped to the critical level ({CriticalPercent} %).");
+            return new Alert(AlertKind.CriticalCharge, soc, CriticalPercent);
         }
 
         if (LowPercent > 0 && soc <= LowPercent && _lowArmed)
         {
             _lowArmed = false;
-            return new Alert(AlertKind.LowCharge, $"Low battery: {soc:0} %",
-                $"Charge has dropped to the {LowPercent} % threshold.");
+            return new Alert(AlertKind.LowCharge, soc, LowPercent);
         }
 
         return null;

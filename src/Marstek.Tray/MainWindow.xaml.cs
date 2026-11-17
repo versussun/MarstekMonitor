@@ -6,6 +6,7 @@ using System.Windows.Controls;
 using System.Windows.Media;
 using Marstek.Core;
 using Marstek.Core.Monitoring;
+using Marstek.Tray.Localization;
 
 namespace Marstek.Tray;
 
@@ -17,9 +18,15 @@ public partial class MainWindow : Window
     private static readonly Brush GrayBrush = Frozen(Color.FromRgb(107, 114, 128));
     private static readonly Brush ErrorBrush = RedBrush;
 
+    /// <summary>An item of the language list; Code null — same as Windows.</summary>
+    private sealed record LanguageOption(string? Code, string Name);
+
+    private bool _fillingLanguageBox;
+
     public MainWindow()
     {
         InitializeComponent();
+        ApplyTexts();
         LoadSettings(App.Current.Settings);
         ShowState(App.Current.State);
 
@@ -27,7 +34,12 @@ public partial class MainWindow : Window
         {
             if (IsVisible) AutoStartBox.IsChecked = AutoStart.IsEnabled;
         };
+
+        Localizer.Changed += OnLanguageChanged;
+        Closed += (_, _) => Localizer.Changed -= OnLanguageChanged;
     }
+
+    private static Strings T => Localizer.Text;
 
     /// <summary>The close button hides the window to the tray; the app exits from the icon menu.</summary>
     protected override void OnClosing(CancelEventArgs e)
@@ -59,6 +71,71 @@ public partial class MainWindow : Window
     /// <summary>Battery search on first run: if exactly one is found, save it right away.</summary>
     public async void StartDiscovery() => await DiscoverAsync(saveIfSingle: true);
 
+    private void ApplyTexts()
+    {
+        ConsumptionLabel.Text = T.Consumption;
+        ChargingPowerLabel.Text = T.ChargingPower;
+        SettingsHeader.Text = T.Settings;
+        IpLabel.Text = T.BatteryIp;
+        FindButton.Content = T.Find;
+        PortLabel.Text = T.Port;
+        IntervalLabel.Text = T.PollInterval;
+        LowLabel.Text = T.WarnAt;
+        CriticalLabel.Text = T.CriticalLevel;
+        LanguageLabel.Text = T.Language;
+        AutoStartBox.Content = T.StartWithWindows;
+        SaveButton.Content = T.Save;
+        FillLanguageBox();
+    }
+
+    /// <summary>"System default" plus every language in its own name; the first item follows the current language.</summary>
+    private void FillLanguageBox()
+    {
+        var options = new List<LanguageOption> { new(null, T.SystemLanguage) };
+        options.AddRange(Localizer.All.Select(language => new LanguageOption(language.Code, language.NativeName)));
+
+        _fillingLanguageBox = true;
+        try
+        {
+            LanguageBox.ItemsSource = options;
+            LanguageBox.SelectedItem = options.FirstOrDefault(o => o.Code == App.Current.Settings.Language) ?? options[0];
+        }
+        finally
+        {
+            _fillingLanguageBox = false;
+        }
+    }
+
+    private void OnLanguageChanged()
+    {
+        ApplyTexts();
+        ShowState(App.Current.State);
+
+        // Messages from before the switch would stay in the old language.
+        MessageText.Text = "";
+        DiscoveryText.Visibility = Visibility.Collapsed;
+    }
+
+    private void LanguageBox_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (_fillingLanguageBox || LanguageBox.SelectedItem is not LanguageOption option) return;
+        if (option.Code == App.Current.Settings.Language) return;
+
+        // Switch once the list has finished its own selection change: switching refills the list.
+        var code = option.Code;
+        Dispatcher.BeginInvoke(() =>
+        {
+            try
+            {
+                App.Current.SetLanguage(code);
+            }
+            catch (Exception ex)
+            {
+                ShowMessage(T.CouldNotSave(ex.Message), isError: true);
+            }
+        });
+    }
+
     private async void FindButton_Click(object sender, RoutedEventArgs e) => await DiscoverAsync(saveIfSingle: false);
 
     private async void SaveButton_Click(object sender, RoutedEventArgs e) => await SaveAsync();
@@ -71,7 +148,7 @@ public partial class MainWindow : Window
         }
         catch (Exception ex)
         {
-            ShowMessage($"Could not change autostart: {ex.Message}", isError: true);
+            ShowMessage(T.CouldNotChangeAutostart(ex.Message), isError: true);
             AutoStartBox.IsChecked = AutoStart.IsEnabled;
         }
     }
@@ -79,7 +156,7 @@ public partial class MainWindow : Window
     private async Task DiscoverAsync(bool saveIfSingle)
     {
         FindButton.IsEnabled = false;
-        ShowDiscovery("Searching for the battery on the network…");
+        ShowDiscovery(T.Searching);
         try
         {
             var port = int.TryParse(PortBox.Text, out var p) ? p : 30000;
@@ -87,20 +164,20 @@ public partial class MainWindow : Window
 
             if (devices.Count == 0)
             {
-                ShowDiscovery("Battery not found. Enter its IP manually — you can find it in your router or the Marstek app.");
+                ShowDiscovery(T.BatteryNotFound);
                 return;
             }
 
             IpBox.Text = devices[0].Address.ToString();
             var names = string.Join(", ", devices.Select(d => $"{d.Info?.Model ?? "Marstek"} ({d.Address})"));
-            ShowDiscovery(devices.Count == 1 ? $"Found {names}." : $"Found several: {names}. The first one is selected.");
+            ShowDiscovery(devices.Count == 1 ? T.FoundOne(names) : T.FoundSeveral(names));
 
             if (saveIfSingle && devices.Count == 1)
                 await SaveAsync();
         }
         catch (Exception ex)
         {
-            ShowDiscovery($"Search failed: {ex.Message}");
+            ShowDiscovery(T.SearchFailed(ex.Message));
         }
         finally
         {
@@ -120,11 +197,11 @@ public partial class MainWindow : Window
         try
         {
             await App.Current.ApplySettingsAsync(settings);
-            ShowMessage("Saved", isError: false);
+            ShowMessage(T.Saved, isError: false);
         }
         catch (Exception ex)
         {
-            ShowMessage($"Could not save: {ex.Message}", isError: true);
+            ShowMessage(T.CouldNotSave(ex.Message), isError: true);
         }
         finally
         {
@@ -148,27 +225,27 @@ public partial class MainWindow : Window
 
         if (!IPAddress.TryParse(IpBox.Text.Trim(), out var ip) || ip.AddressFamily != AddressFamily.InterNetwork)
         {
-            error = "Enter the battery IP, e.g. 192.168.1.63";
+            error = T.InvalidIp;
             return false;
         }
         if (!TryReadInt(PortBox, 1, 65535, out var port))
         {
-            error = "Port must be a number from 1 to 65535";
+            error = T.InvalidPort;
             return false;
         }
         if (!TryReadInt(IntervalBox, AppSettings.MinIntervalSeconds, 3600, out var interval))
         {
-            error = $"Poll interval must be {AppSettings.MinIntervalSeconds}–3600 seconds (the battery can't keep up with faster polling)";
+            error = T.InvalidInterval(AppSettings.MinIntervalSeconds, 3600);
             return false;
         }
         if (!TryReadInt(LowBox, 0, 95, out var low) || !TryReadInt(CriticalBox, 0, 95, out var critical))
         {
-            error = "Thresholds must be 0–95 % (0 — disabled)";
+            error = T.InvalidThresholds;
             return false;
         }
         if (low > 0 && critical > 0 && critical >= low)
         {
-            error = "The critical level must be below the warning threshold";
+            error = T.CriticalNotBelowLow;
             return false;
         }
 
@@ -179,6 +256,7 @@ public partial class MainWindow : Window
             PollIntervalSeconds = interval,
             LowPercent = low,
             CriticalPercent = critical,
+            Language = App.Current.Settings.Language, // changed by the language list, not by the Save button
         };
         return true;
     }
@@ -209,7 +287,7 @@ public partial class MainWindow : Window
     }
 
     private static string Capitalize(string text) =>
-        text.Length == 0 ? text : char.ToUpperInvariant(text[0]) + text[1..];
+        text.Length == 0 ? text : char.ToUpper(text[0]) + text[1..];
 
     private static Brush Frozen(Color color)
     {

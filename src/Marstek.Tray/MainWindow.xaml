@@ -45,11 +45,11 @@
                     </Grid.ColumnDefinitions>
 
                     <StackPanel>
-                        <TextBlock Text="Consumption" Opacity="0.75" />
+                        <TextBlock x:Name="ConsumptionLabel" Opacity="0.75" />
                         <TextBlock x:Name="ConsumptionText" Text="—" FontSize="20" FontWeight="SemiBold" />
                     </StackPanel>
                     <StackPanel Grid.Column="1">
-                        <TextBlock Text="Charging power" Opacity="0.75" />
+                        <TextBlock x:Name="ChargingPowerLabel" Opacity="0.75" />
                         <TextBlock x:Name="ChargeText" Text="—" FontSize="20" FontWeight="SemiBold" />
                     </StackPanel>
                 </Grid>
@@ -59,7 +59,7 @@
         </Border>
 
         <!-- Settings -->
-        <TextBlock Text="Settings" FontSize="16" FontWeight="SemiBold" Margin="0,24,0,12" />
+        <TextBlock x:Name="SettingsHeader" FontSize="16" FontWeight="SemiBold" Margin="0,24,0,12" />
 
         <Grid>
             <Grid.ColumnDefinitions>
@@ -68,6 +68,7 @@
                 <ColumnDefinition Width="Auto" />
             </Grid.ColumnDefinitions>
             <Grid.RowDefinitions>
+                <RowDefinition Height="Auto" />
                 <RowDefinition Height="Auto" />
                 <RowDefinition Height="Auto" />
                 <RowDefinition Height="Auto" />
@@ -86,21 +87,33 @@
                 </Style>
             </Grid.Resources>
 
-            <TextBlock Text="Battery IP" Style="{StaticResource Label}" />
+            <TextBlock x:Name="IpLabel" Style="{StaticResource Label}" />
             <TextBox x:Name="IpBox" Grid.Column="1" Margin="0,0,0,8" />
-            <Button x:Name="FindButton" Grid.Column="2" Content="Find" Margin="8,0,0,8" Click="FindButton_Click" />
+            <Button x:Name="FindButton" Grid.Column="2" Margin="8,0,0,8" Click="FindButton_Click" />
 
-            <TextBlock Grid.Row="1" Text="Port" Style="{StaticResource Label}" />
+            <TextBlock x:Name="PortLabel" Grid.Row="1" Style="{StaticResource Label}" />
             <TextBox x:Name="PortBox" Grid.Row="1" Grid.Column="1" Style="{StaticResource NumberBox}" />
 
-            <TextBlock Grid.Row="2" Text="Poll interval, s" Style="{StaticResource Label}" />
+            <TextBlock x:Name="IntervalLabel" Grid.Row="2" Style="{StaticResource Label}" />
             <TextBox x:Name="IntervalBox" Grid.Row="2" Grid.Column="1" Style="{StaticResource NumberBox}" />
 
-            <TextBlock Grid.Row="3" Text="Warn at, %" Style="{StaticResource Label}" />
+            <TextBlock x:Name="LowLabel" Grid.Row="3" Style="{StaticResource Label}" />
             <TextBox x:Name="LowBox" Grid.Row="3" Grid.Column="1" Style="{StaticResource NumberBox}" />
 
-            <TextBlock Grid.Row="4" Text="Critical level, %" Style="{StaticResource Label}" />
+            <TextBlock x:Name="CriticalLabel" Grid.Row="4" Style="{StaticResource Label}" />
             <TextBox x:Name="CriticalBox" Grid.Row="4" Grid.Column="1" Style="{StaticResource NumberBox}" />
+
+            <!-- Applied immediately, like the autostart checkbox -->
+            <TextBlock x:Name="LanguageLabel" Grid.Row="5" Style="{StaticResource Label}" />
+            <ComboBox x:Name="LanguageBox"
+                      Grid.Row="5"
+                      Grid.Column="1"
+                      Grid.ColumnSpan="2"
+                      MinWidth="160"
+                      HorizontalAlignment="Left"
+                      Margin="0,0,0,8"
+                      DisplayMemberPath="Name"
+                      SelectionChanged="LanguageBox_SelectionChanged" />
         </Grid>
 
         <TextBlock x:Name="DiscoveryText"
@@ -110,7 +123,6 @@
                    Visibility="Collapsed" />
 
         <CheckBox x:Name="AutoStartBox"
-                  Content="Start with Windows"
                   Margin="0,4,0,0"
                   Click="AutoStartBox_Click" />
 
@@ -123,7 +135,6 @@
             <TextBlock x:Name="MessageText" VerticalAlignment="Center" TextWrapping="Wrap" Margin="0,0,12,0" />
             <Button x:Name="SaveButton"
                     Grid.Column="1"
-                    Content="Save"
                     MinWidth="110"
                     IsDefault="True"
                     Style="{DynamicResource AccentButtonStyle}"

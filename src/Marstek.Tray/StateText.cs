@@ -1,19 +1,22 @@
 using System.Globalization;
 using Marstek.Core.Monitoring;
+using Marstek.Tray.Localization;
 
 namespace Marstek.Tray;
 
-/// <summary>Texts for the tray tooltip and the window.</summary>
+/// <summary>Texts for the tray tooltip, the window and notifications, in the current language.</summary>
 internal static class StateText
 {
+    private static Strings T => Localizer.Text;
+
     public static string Soc(MonitorState state) =>
         state.Soc is { } soc ? $"{soc:0} %" : "—";
 
     public static string Trend(ChargeTrend trend) => trend switch
     {
-        ChargeTrend.Charging => "charging",
-        ChargeTrend.Discharging => "discharging",
-        ChargeTrend.Idle => "idle",
+        ChargeTrend.Charging => T.Charging,
+        ChargeTrend.Discharging => T.Discharging,
+        ChargeTrend.Idle => T.Idle,
         _ => "",
     };
 
@@ -21,7 +24,7 @@ internal static class StateText
     {
         var parts = new List<string>();
         if (state.RemainingWh is { } remaining && state.RatedWh is { } rated)
-            parts.Add($"{Number(remaining)} of {Number(rated)} Wh");
+            parts.Add(T.EnergyOf(Number(remaining), Number(rated), T.WattHour));
         if (state.TemperatureC is { } temperature)
             parts.Add($"{temperature:0} °C");
         return string.Join(" · ", parts);
@@ -29,21 +32,19 @@ internal static class StateText
 
     /// <summary>Power for display: "173 W", or a dash if the firmware did not send it.</summary>
     public static string Power(double? watts) =>
-        watts is { } w ? $"{Number(w)} W" : "—";
+        watts is { } w ? $"{Number(w)} {T.Watt}" : "—";
 
     /// <summary>Power line for the tray tooltip.</summary>
     public static string Powers(MonitorState state) =>
-        state.HasPowerData
-            ? $"Consumption {Power(state.ConsumptionW)} · charging {Power(state.ChargeInputW)}"
-            : "";
+        state.HasPowerData ? T.TooltipPowers(Power(state.ConsumptionW), Power(state.ChargeInputW)) : "";
 
     public static string Connection(MonitorState state) => state.Connection switch
     {
-        ConnectionStatus.NotConfigured => "No battery selected",
-        ConnectionStatus.Connecting => "Connecting…",
-        ConnectionStatus.Online => state.LastUpdated is { } t ? $"Updated at {t:HH:mm:ss}" : "Online",
-        ConnectionStatus.Stale => state.LastUpdated is { } t ? $"No response, data from {t:HH:mm}" : "No response",
-        ConnectionStatus.Offline => state.LastUpdated is { } t ? $"Offline since {t:HH:mm}" : "No connection to the battery",
+        ConnectionStatus.NotConfigured => T.NotConfigured,
+        ConnectionStatus.Connecting => T.Connecting,
+        ConnectionStatus.Online => state.LastUpdated is { } t ? T.UpdatedAt(t) : T.Online,
+        ConnectionStatus.Stale => state.LastUpdated is { } t ? T.NoResponseDataFrom(t) : T.NoResponse,
+        ConnectionStatus.Offline => state.LastUpdated is { } t ? T.OfflineSince(t) : T.Offline,
         _ => "",
     };
 
@@ -53,7 +54,7 @@ internal static class StateText
         string text;
         if (!state.HasData)
         {
-            text = $"Marstek: {Connection(state).ToLowerInvariant()}";
+            text = $"Marstek: {Connection(state).ToLower(CultureInfo.CurrentCulture)}";
         }
         else
         {
@@ -72,6 +73,20 @@ internal static class StateText
 
         return text.Length <= 127 ? text : text[..127];
     }
+
+    public static string AlertTitle(Alert alert) => alert.Kind switch
+    {
+        AlertKind.LowCharge => T.LowChargeTitle(alert.Soc ?? 0),
+        AlertKind.CriticalCharge => T.CriticalChargeTitle(alert.Soc ?? 0),
+        _ => T.ConnectionLostTitle,
+    };
+
+    public static string AlertMessage(Alert alert) => alert.Kind switch
+    {
+        AlertKind.LowCharge => T.LowChargeMessage(alert.ThresholdPercent ?? 0),
+        AlertKind.CriticalCharge => T.CriticalChargeMessage(alert.ThresholdPercent ?? 0),
+        _ => T.ConnectionLostMessage(alert.LastSeen),
+    };
 
     private static string Number(double value) =>
         value.ToString("0", CultureInfo.InvariantCulture); // "4454", no group separator that could be mistaken for a decimal

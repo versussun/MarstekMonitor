@@ -1,6 +1,7 @@
 using System.Drawing;
 using System.Windows.Forms;
 using Marstek.Core.Monitoring;
+using Marstek.Tray.Localization;
 using Microsoft.Win32;
 
 namespace Marstek.Tray;
@@ -9,7 +10,10 @@ namespace Marstek.Tray;
 internal sealed class TrayIcon : IDisposable
 {
     private readonly NotifyIcon _notifyIcon;
+    private readonly ToolStripMenuItem _openItem;
+    private readonly ToolStripMenuItem _refreshItem;
     private readonly ToolStripMenuItem _autoStartItem;
+    private readonly ToolStripMenuItem _exitItem;
     private readonly SynchronizationContext? _uiContext;
     private Icon? _icon;
     private string? _iconKey;
@@ -25,18 +29,20 @@ internal sealed class TrayIcon : IDisposable
 
         var menu = new ContextMenuStrip();
 
-        var open = new ToolStripMenuItem("Open", null, (_, _) => OpenRequested?.Invoke());
-        open.Font = new Font(open.Font, FontStyle.Bold);
-        menu.Items.Add(open);
-        menu.Items.Add("Refresh now", null, (_, _) => RefreshRequested?.Invoke());
+        _openItem = new ToolStripMenuItem("", null, (_, _) => OpenRequested?.Invoke());
+        _openItem.Font = new Font(_openItem.Font, FontStyle.Bold);
+        menu.Items.Add(_openItem);
+        _refreshItem = new ToolStripMenuItem("", null, (_, _) => RefreshRequested?.Invoke());
+        menu.Items.Add(_refreshItem);
         menu.Items.Add(new ToolStripSeparator());
 
-        _autoStartItem = new ToolStripMenuItem("Start with Windows") { CheckOnClick = true };
+        _autoStartItem = new ToolStripMenuItem("") { CheckOnClick = true };
         _autoStartItem.Click += (_, _) => AutoStart.SetEnabled(_autoStartItem.Checked);
         menu.Items.Add(_autoStartItem);
 
         menu.Items.Add(new ToolStripSeparator());
-        menu.Items.Add("Exit", null, (_, _) => ExitRequested?.Invoke());
+        _exitItem = new ToolStripMenuItem("", null, (_, _) => ExitRequested?.Invoke());
+        menu.Items.Add(_exitItem);
         menu.Opening += (_, _) => _autoStartItem.Checked = AutoStart.IsEnabled;
 
         _notifyIcon = new NotifyIcon { ContextMenuStrip = menu };
@@ -46,8 +52,11 @@ internal sealed class TrayIcon : IDisposable
         };
         _notifyIcon.BalloonTipClicked += (_, _) => OpenRequested?.Invoke();
 
+        ApplyTexts();
         Update(initialState, lowPercent);
         _notifyIcon.Visible = true;
+
+        Localizer.Changed += OnLanguageChanged;
 
         // Taskbar theme or display scale changed — redraw the icon.
         SystemEvents.UserPreferenceChanged += OnSystemChanged;
@@ -82,7 +91,23 @@ internal sealed class TrayIcon : IDisposable
     public void Notify(Alert alert)
     {
         var icon = alert.Kind == AlertKind.CriticalCharge ? ToolTipIcon.Error : ToolTipIcon.Warning;
-        _notifyIcon.ShowBalloonTip(10_000, alert.Title, alert.Message, icon);
+        _notifyIcon.ShowBalloonTip(10_000, StateText.AlertTitle(alert), StateText.AlertMessage(alert), icon);
+    }
+
+    private void ApplyTexts()
+    {
+        var text = Localizer.Text;
+        _openItem.Text = text.Open;
+        _refreshItem.Text = text.RefreshNow;
+        _autoStartItem.Text = text.StartWithWindows;
+        _exitItem.Text = text.Exit;
+    }
+
+    private void OnLanguageChanged()
+    {
+        if (_disposed) return;
+        ApplyTexts();
+        Update(_lastState, _lastLowPercent); // the tooltip
     }
 
     private void OnSystemChanged(object? sender, EventArgs e)
@@ -98,6 +123,7 @@ internal sealed class TrayIcon : IDisposable
     {
         if (_disposed) return;
         _disposed = true;
+        Localizer.Changed -= OnLanguageChanged;
         SystemEvents.UserPreferenceChanged -= OnSystemChanged;
         SystemEvents.DisplaySettingsChanged -= OnSystemChanged;
         _notifyIcon.Visible = false;

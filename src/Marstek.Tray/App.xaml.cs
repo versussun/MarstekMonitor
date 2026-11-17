@@ -1,5 +1,6 @@
 using System.Windows;
 using Marstek.Core.Monitoring;
+using Marstek.Tray.Localization;
 
 namespace Marstek.Tray;
 
@@ -61,6 +62,7 @@ public partial class App : Application
             _instance.ExitRequested += () => Dispatcher.InvokeAsync(ExitApp);
 
             Settings = AppSettings.Load();
+            Localizer.Set(Settings.Language);
             RebuildAlerts();
 
             _tray = new TrayIcon(_monitor.State, Settings.LowPercent);
@@ -85,7 +87,7 @@ public partial class App : Application
         }
         catch (Exception ex)
         {
-            MessageBox.Show($"Marstek Monitor failed to start:\n{ex.Message}", "Marstek Monitor",
+            MessageBox.Show(Localizer.Text.StartupFailed(ex.Message), "Marstek Monitor",
                 MessageBoxButton.OK, MessageBoxImage.Error);
             IsExiting = true;
             Shutdown(1);
@@ -145,6 +147,14 @@ public partial class App : Application
             await _monitor.StartAsync(monitorSettings);
         else
             await _monitor.StopAsync();
+    }
+
+    /// <summary>Switches the interface language right away and remembers the choice (null — same as Windows).</summary>
+    public void SetLanguage(string? code)
+    {
+        Settings.Language = code;
+        Localizer.Set(code); // even if saving fails below, the switch works until the app restarts
+        Settings.Save();
     }
 
     public void RefreshNow() => _monitor.RefreshNow();

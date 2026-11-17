@@ -74,6 +74,16 @@ public class AlertTrackerTests
     }
 
     [Fact]
+    public void Alerts_carry_the_values_the_ui_needs_for_its_text()
+    {
+        var tracker = new AlertTracker { LowPercent = 20, CriticalPercent = 10, ConnectionLostAfter = TimeSpan.Zero };
+
+        Assert.Equal(new Alert(AlertKind.LowCharge, 18, 20), tracker.Evaluate(Online(18), T0));
+        Assert.Equal(new Alert(AlertKind.CriticalCharge, 7, 10), tracker.Evaluate(Online(7), T0));
+        Assert.Equal(new Alert(AlertKind.ConnectionLost, LastSeen: T0), tracker.Evaluate(Offline(T0), T0.AddMinutes(1)));
+    }
+
+    [Fact]
     public void Stale_data_does_not_trigger_charge_alerts()
     {
         var tracker = new AlertTracker { LowPercent = 20 };

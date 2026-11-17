@@ -21,6 +21,9 @@ public sealed class AppSettings
     public int LowPercent { get; set; } = 20;
     public int CriticalPercent { get; set; } = 10;
 
+    /// <summary>Interface language code ("en", "uk"); null — same as Windows.</summary>
+    public string? Language { get; set; }
+
     public static AppSettings Load()
     {
         try
