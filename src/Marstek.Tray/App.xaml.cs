@@ -20,6 +20,14 @@ public partial class App : Application
 
     public MonitorState State => _monitor.State;
 
+    /// <summary>Output power over the last hour, for the chart; kept across restarts.</summary>
+    public PowerHistory OutputHistory { get; } = new();
+
+    private static readonly string HistoryPath = System.IO.Path.Combine(
+        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "MarstekMonitor", "output-history.json");
+
+    private int _unsavedSamples;
+
     /// <summary>true when the app is really exiting (not just hiding the window).</summary>
     public bool IsExiting { get; private set; }
 
@@ -63,6 +71,7 @@ public partial class App : Application
 
             Settings = AppSettings.Load();
             Localizer.Set(Settings.Language);
+            OutputHistory.Load(HistoryPath, DateTime.Now);
             RebuildAlerts();
 
             _tray = new TrayIcon(_monitor.State, Settings.LowPercent);
@@ -164,6 +173,14 @@ public partial class App : Application
         _tray?.Update(state, Settings.LowPercent);
         _window?.ShowState(state);
 
+        if (state.Connection == ConnectionStatus.Online && state.ConsumptionW is { } output && state.LastUpdated is { } time)
+        {
+            OutputHistory.Add(time, output);
+            if (++_unsavedSamples >= 10) // now and then, in case the app is killed rather than closed
+                SaveHistory();
+        }
+        _window?.ShowHistory(OutputHistory);
+
         if (_alerts.Evaluate(state, DateTime.Now) is { } alert)
             _tray?.Notify(alert);
     }
@@ -184,9 +201,16 @@ public partial class App : Application
         _window.Activate();
     }
 
+    private void SaveHistory()
+    {
+        _unsavedSamples = 0;
+        OutputHistory.Save(HistoryPath);
+    }
+
     private async void ExitApp()
     {
         IsExiting = true;
+        SaveHistory();
         _tray?.Dispose(); // remove the tray icon right away
         _tray = null;
         await _monitor.DisposeAsync();
@@ -198,6 +222,7 @@ public partial class App : Application
     {
         // Windows sign-out: the window must not cancel closing.
         IsExiting = true;
+        SaveHistory();
         _tray?.Dispose();
         base.OnSessionEnding(e);
     }

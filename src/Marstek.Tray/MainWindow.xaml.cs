@@ -29,9 +29,13 @@ public partial class MainWindow : Window
     {
         InitializeComponent();
         SettingsExpander.IsExpanded = string.IsNullOrEmpty(App.Current.Settings.DeviceIp);
+        OutputChart.Line = ChartBrush;
+        OutputChart.Grid = (Brush)FindResource("DisplayTrack");
+        OutputChart.Text = DisplayDim;
         ApplyTexts();
         LoadSettings(App.Current.Settings);
         ShowState(App.Current.State);
+        ShowHistory(App.Current.OutputHistory);
 
         IsVisibleChanged += (_, _) =>
         {
@@ -90,6 +94,11 @@ public partial class MainWindow : Window
         InputPanel.Opacity = OutputPanel.Opacity = online ? 1 : 0.55;
     }
 
+    /// <summary>Redraws the output chart; also moves its time axis on to now.</summary>
+    public void ShowHistory(PowerHistory history) => OutputChart.Show(history.Samples, history.Window, DateTime.Now);
+
+    private static readonly Brush ChartBrush = Frozen(Color.FromRgb(96, 165, 250));
+
     private Brush DisplayText => (Brush)FindResource("DisplayText");
     private Brush DisplayDim => (Brush)FindResource("DisplayDim");
 
@@ -102,6 +111,8 @@ public partial class MainWindow : Window
 
     private void ApplyTexts()
     {
+        ChartLabel.Text = T.OutputLastHour.ToUpper(CultureInfo.CurrentCulture);
+        OutputChart.InvalidateVisual();
         InputLabel.Text = T.Input.ToUpper(CultureInfo.CurrentCulture);
         OutputLabel.Text = T.Output.ToUpper(CultureInfo.CurrentCulture);
         SettingsHeader.Text = T.Settings;

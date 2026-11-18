@@ -36,6 +36,8 @@ internal static class PreviewRenderer
         RenderIconSheet(Path.Combine(directory, "tray-icons.png"));
         File.WriteAllText(Path.Combine(directory, "tray-size.txt"), TrayIconRenderer.TraySize.ToString());
 
+        FillSampleHistory(App.Current.OutputHistory);
+
         // Window, tooltips and notifications in every language: window.png, window-uk.png, texts-uk.txt...
         foreach (var language in Localizer.All)
         {
@@ -60,6 +62,21 @@ internal static class PreviewRenderer
             App.Current.Settings.Language = Localizer.All[^1].Code;
             Localizer.Set(Localizer.All[^1].Code);
         });
+    }
+
+    /// <summary>
+    /// An hour of output readings once a minute: ~160 W, a kettle at ~1.8 kW for four minutes,
+    /// and a few minutes without a connection (a gap in the line).
+    /// </summary>
+    private static void FillSampleHistory(PowerHistory history)
+    {
+        var now = DateTime.Now;
+        for (var minute = 60; minute >= 0; minute--)
+        {
+            if (minute is >= 20 and <= 24) continue; // no connection
+            var watts = minute is >= 38 and <= 41 ? 1780 + 40 * Math.Sin(minute) : 160 + 15 * Math.Sin(minute / 3.0);
+            history.Add(now.AddMinutes(-minute), watts);
+        }
     }
 
     /// <summary>Tooltips for every sample state plus every notification, to proofread a translation.</summary>

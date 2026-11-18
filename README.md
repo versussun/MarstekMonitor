@@ -23,6 +23,8 @@ local network and only reads data — it never changes modes, DOD or any other b
   while charging. It is based on the current power (smoothed over a few polls) and counts down to the
   discharge limit: set "Discharge depth (DOD)" to the same value as in the Marstek app (88 % by default,
   i.e. the battery stops at 12 %). The Local API can set DOD but not read it, so the app can't learn it by itself.
+- A chart of output power over the last hour under the ring: hover to see the time and value, gaps mark
+  periods without a connection. Kept in `%LOCALAPPDATA%\MarstekMonitor\output-history.json` across restarts.
 - Hover tooltip: percentage, charging/discharging, time estimate, Wh, temperature, power.
 - Windows notifications: low charge, critical charge, connection lost for more than 5 minutes.
   Each fires once and fires again only after the charge rises 5 % above the threshold.

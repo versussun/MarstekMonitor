@@ -14,6 +14,10 @@ internal static class English
         Input = "Input",
         Output = "Output",
         OnGridPower = "on grid power",
+        OutputLastHour = "Output · last hour",
+        MinutesAgo = m => $"−{m} min",
+        Now = "now",
+        CollectingData = "Collecting data…",
         TooltipPowers = (input, output) => $"Input {input} · output {output}",
 
         TimeLeft = duration => $"≈ {duration} left",

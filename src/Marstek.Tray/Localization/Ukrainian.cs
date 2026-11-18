@@ -14,6 +14,10 @@ internal static class Ukrainian
         Input = "Вхід",
         Output = "Вихід",
         OnGridPower = "від мережі",
+        OutputLastHour = "Вихід · остання година",
+        MinutesAgo = m => $"−{m} хв",
+        Now = "зараз",
+        CollectingData = "Збираю дані…",
         TooltipPowers = (input, output) => $"Вхід {input} · вихід {output}",
 
         TimeLeft = duration => $"Вистачить на ≈ {duration}",

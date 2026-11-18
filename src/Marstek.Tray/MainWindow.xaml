@@ -108,6 +108,10 @@
                     </StackPanel>
                 </Grid>
 
+                <!-- Output over the last hour -->
+                <TextBlock x:Name="ChartLabel" Style="{StaticResource DisplayLabel}" Margin="0,14,0,0" />
+                <local:PowerChart x:Name="OutputChart" Height="90" Margin="0,4,0,0" />
+
                 <TextBlock x:Name="EnergyText"
                            HorizontalAlignment="Center"
                            Margin="0,12,0,0"

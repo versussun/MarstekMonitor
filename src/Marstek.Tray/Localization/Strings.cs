@@ -24,6 +24,12 @@ internal sealed class Strings
     /// <summary>Display label for the consumption (what the battery powers).</summary>
     public required string Output { get; init; }
 
+    // Output chart
+    public required string OutputLastHour { get; init; }
+    public required Func<int, string> MinutesAgo { get; init; }
+    public required string Now { get; init; }
+    public required string CollectingData { get; init; }
+
     /// <summary>Shown instead of "idle" when the station runs on grid power.</summary>
     public required string OnGridPower { get; init; }
 
