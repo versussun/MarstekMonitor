@@ -25,7 +25,9 @@ internal sealed class Strings
     public required string Output { get; init; }
 
     // Output chart
-    public required string OutputLastHour { get; init; }
+    /// <summary>Chart title: "Output · reply time · last hour", each series in its own color.</summary>
+    public required string ReplyTime { get; init; }
+    public required string LastHour { get; init; }
     public required Func<int, string> MinutesAgo { get; init; }
     public required string Now { get; init; }
     public required string CollectingData { get; init; }

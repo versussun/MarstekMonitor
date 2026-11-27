@@ -4,6 +4,7 @@ using System.Net;
 using System.Net.Sockets;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Documents;
 using System.Windows.Media;
 using System.Windows.Media.Animation;
 using Marstek.Core;
@@ -33,12 +34,13 @@ public partial class MainWindow : Window
         InitializeComponent();
         SettingsExpander.IsExpanded = string.IsNullOrEmpty(App.Current.Settings.DeviceIp);
         OutputChart.Line = ChartBrush;
+        OutputChart.ReplyLine = ReplyTimeBrush;
         OutputChart.Grid = (Brush)FindResource("DisplayTrack");
         OutputChart.Text = DisplayDim;
         ApplyTexts();
         LoadSettings(App.Current.Settings);
         ShowState(App.Current.State);
-        ShowHistory(App.Current.OutputHistory);
+        ShowHistory(App.Current.OutputHistory, App.Current.ReplyTimeHistory);
         ShowPolling(App.Current.IsPolling);
 
         IsVisibleChanged += (_, _) =>
@@ -124,7 +126,10 @@ public partial class MainWindow : Window
     }
 
     /// <summary>Redraws the output chart; also moves its time axis on to now.</summary>
-    public void ShowHistory(PowerHistory history) => OutputChart.Show(history.Samples, history.Window, DateTime.Now);
+    public void ShowHistory(PowerHistory output, PowerHistory replyTimes) =>
+        OutputChart.Show(output.Samples, replyTimes.Samples, output.Window, DateTime.Now);
+
+    private static readonly Brush ReplyTimeBrush = Frozen(Color.FromRgb(250, 204, 21));
 
     private static readonly Brush ChartBrush = Frozen(Color.FromRgb(96, 165, 250));
 
@@ -140,7 +145,13 @@ public partial class MainWindow : Window
 
     private void ApplyTexts()
     {
-        ChartLabel.Text = T.OutputLastHour.ToUpper(CultureInfo.CurrentCulture);
+        // The title is the legend: each series in its line color.
+        var culture = CultureInfo.CurrentCulture;
+        ChartLabel.Inlines.Clear();
+        ChartLabel.Inlines.Add(new Run(T.Output.ToUpper(culture)) { Foreground = ChartBrush });
+        ChartLabel.Inlines.Add(new Run(" · "));
+        ChartLabel.Inlines.Add(new Run(T.ReplyTime.ToUpper(culture)) { Foreground = ReplyTimeBrush });
+        ChartLabel.Inlines.Add(new Run(" · " + T.LastHour.ToUpper(culture)));
         OutputChart.InvalidateVisual();
         InputLabel.Text = T.Input.ToUpper(CultureInfo.CurrentCulture);
         OutputLabel.Text = T.Output.ToUpper(CultureInfo.CurrentCulture);

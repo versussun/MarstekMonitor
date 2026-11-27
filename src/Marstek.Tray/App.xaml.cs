@@ -26,8 +26,14 @@ public partial class App : Application
     /// <summary>Output power over the last hour, for the chart; kept across restarts.</summary>
     public PowerHistory OutputHistory { get; } = new();
 
+    /// <summary>How long the slowest request of each poll took, in seconds (the same store, other unit); kept across restarts.</summary>
+    public PowerHistory ReplyTimeHistory { get; } = new();
+
     private static readonly string HistoryPath = System.IO.Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "MarstekMonitor", "output-history.json");
+
+    private static readonly string ReplyTimePath = System.IO.Path.Combine(
+        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "MarstekMonitor", "reply-time-history.json");
 
     private int _unsavedSamples;
 
@@ -75,6 +81,7 @@ public partial class App : Application
             Settings = AppSettings.Load();
             Localizer.Set(Settings.Language);
             OutputHistory.Load(HistoryPath, DateTime.Now);
+            ReplyTimeHistory.Load(ReplyTimePath, DateTime.Now);
             RebuildAlerts();
 
             _tray = new TrayIcon(_monitor.State, Settings.LowPercent);
@@ -177,13 +184,24 @@ public partial class App : Application
         _tray?.Update(state, Settings.LowPercent);
         _window?.ShowState(state);
 
+        var polled = false;
         if (state.Connection == ConnectionStatus.Online && state.ConsumptionW is { } output && state.LastUpdated is { } time)
         {
             OutputHistory.Add(time, output);
-            if (++_unsavedSamples >= 10) // now and then, in case the app is killed rather than closed
-                SaveHistory();
+            polled = true;
         }
-        _window?.ShowHistory(OutputHistory);
+
+        // Every poll, answered or not: a request that timed out shows as a spike.
+        if (state.SlowestCall is { } slowest && state.Connection is ConnectionStatus.Online or ConnectionStatus.Stale or ConnectionStatus.Offline)
+        {
+            ReplyTimeHistory.Add(state.Connection == ConnectionStatus.Online && state.LastUpdated is { } at ? at : DateTime.Now,
+                slowest.TotalSeconds);
+            polled = true;
+        }
+
+        if (polled && ++_unsavedSamples >= 10) // now and then, in case the app is killed rather than closed
+            SaveHistory();
+        _window?.ShowHistory(OutputHistory, ReplyTimeHistory);
 
         if (_alerts.Evaluate(state, DateTime.Now) is { } alert)
             _tray?.Notify(alert);
@@ -209,6 +227,7 @@ public partial class App : Application
     {
         _unsavedSamples = 0;
         OutputHistory.Save(HistoryPath);
+        ReplyTimeHistory.Save(ReplyTimePath);
     }
 
     private async void ExitApp()

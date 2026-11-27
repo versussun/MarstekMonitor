@@ -47,7 +47,7 @@ internal static class PreviewRenderer
         RenderIconSheet(Path.Combine(directory, "tray-icons.png"));
         File.WriteAllText(Path.Combine(directory, "tray-size.txt"), TrayIconRenderer.TraySize.ToString());
 
-        FillSampleHistory(App.Current.OutputHistory);
+        FillSampleHistory(App.Current.OutputHistory, App.Current.ReplyTimeHistory);
 
         // Window, tooltips and notifications in every language: window.png, window-uk.png, texts-uk.txt...
         foreach (var language in Localizer.All)
@@ -76,17 +76,25 @@ internal static class PreviewRenderer
     }
 
     /// <summary>
-    /// An hour of output readings once a minute: ~160 W, a kettle at ~1.8 kW for four minutes,
-    /// and a few minutes without a connection (a gap in the line).
+    /// An hour of readings once a minute: ~160 W output, a kettle at ~1.8 kW for four minutes, and a few
+    /// minutes without a connection (a gap in the output; unanswered requests show as reply-time spikes).
+    /// Replies take ~0.3 s, one needed a retry (~10 s).
     /// </summary>
-    private static void FillSampleHistory(PowerHistory history)
+    private static void FillSampleHistory(PowerHistory output, PowerHistory replyTimes)
     {
         var now = DateTime.Now;
         for (var minute = 60; minute >= 0; minute--)
         {
-            if (minute is >= 20 and <= 24) continue; // no connection
+            var time = now.AddMinutes(-minute);
+            if (minute is >= 20 and <= 24)
+            {
+                if (minute is 23 or 21) replyTimes.Add(time, 20.1); // polls that got no reply (paused 2 min apart)
+                continue;
+            }
+
             var watts = minute is >= 38 and <= 41 ? 1780 + 40 * Math.Sin(minute) : 160 + 15 * Math.Sin(minute / 3.0);
-            history.Add(now.AddMinutes(-minute), watts);
+            output.Add(time, watts);
+            replyTimes.Add(time, minute == 47 ? 10.4 : 0.3 + 0.08 * Math.Sin(minute / 2.0));
         }
     }
 
@@ -121,7 +129,8 @@ internal static class PreviewRenderer
 
     /// <summary>A request of the last poll; seconds null — no reply.</summary>
     private static CallReport Call(string method, double? seconds, int attempts = 1) =>
-        new(method, attempts, seconds is null ? null : attempts, TimeSpan.FromSeconds(seconds ?? 24));
+        new(method, attempts, seconds is null ? null : attempts,
+            TimeSpan.FromSeconds(seconds ?? 20), TimeSpan.FromSeconds(seconds ?? 20));
 
     private static MonitorState Online(double soc, double remainingWh, ChargeTrend trend) =>
         new(ConnectionStatus.Online, soc, remainingWh, 5120, 24, trend, SampleTime, null);

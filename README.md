@@ -25,6 +25,8 @@ local network and only reads data — it never changes modes, DOD or any other b
   i.e. the battery stops at 12 %). The Local API can set DOD but not read it, so the app can't learn it by itself.
 - A chart of output power over the last hour under the ring: hover to see the time and value, gaps mark
   periods without a connection. Kept in `%LOCALAPPDATA%\MarstekMonitor\output-history.json` across restarts.
+  A yellow line on the same chart shows how long the battery took to reply (the slowest request of each poll,
+  retries and timeouts included; seconds scale on the left), kept in `reply-time-history.json` next to it.
 - A refresh button in the top right corner of the display polls the battery at once (both requests); its icon
   spins while a poll runs. Under the status line: the requests of the last poll and how long each reply took
   (`ES.GetStatus 0.31 s · Bat.GetStatus 0.35 s`), with retries and requests left unanswered.

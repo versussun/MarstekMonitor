@@ -93,18 +93,24 @@ internal static class StateText
     };
 
     /// <summary>
-    /// Requests of the last poll: "ES.GetStatus 0.31 s · Bat.GetStatus 0.35 s",
-    /// "ES.GetStatus 11.2 s (2 attempts)", "Bat.GetStatus: no reply"; empty before the first poll.
+    /// Requests of the last poll and how long each took as a whole: "ES.GetStatus 0.31 s · Bat.GetStatus 0.35 s",
+    /// "ES.GetStatus 10.4 s (2 attempts)", "Bat.GetStatus: no reply"; empty before the first poll.
     /// </summary>
     public static string Requests(MonitorState state) =>
         string.Join(" · ", state.LastCalls.Select(call =>
         {
             if (!call.Success) return $"{call.Method}: {T.NoReply}";
 
-            var seconds = call.Latency.TotalSeconds;
-            var text = $"{call.Method} {seconds.ToString(seconds < 1 ? "0.00" : "0.0", CultureInfo.InvariantCulture)} {T.Seconds}";
+            var text = $"{call.Method} {Seconds(call.TotalTime.TotalSeconds)}";
             return call.AttemptsSent > 1 ? $"{text} ({T.Attempts(call.AttemptsSent)})" : text;
         }));
+
+    /// <summary>"0.31 s", "10.4 s", "25 s".</summary>
+    public static string Seconds(double seconds)
+    {
+        var format = seconds < 1 ? "0.00" : seconds < 20 ? "0.0" : "0";
+        return $"{seconds.ToString(format, CultureInfo.InvariantCulture)} {T.Seconds}";
+    }
 
     /// <summary>Tray icon tooltip (Windows truncates it to 127 characters).</summary>
     public static string Tooltip(MonitorState state)

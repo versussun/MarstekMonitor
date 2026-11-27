@@ -40,7 +40,11 @@ public sealed class MarstekClientOptions
 /// <param name="AttemptsSent">How many times the request was sent.</param>
 /// <param name="AnsweredAttempt">Which attempt (1-based) the reply belongs to; null — no reply.</param>
 /// <param name="Latency">Time from sending the answered attempt to its reply; for a timeout — total time spent.</param>
-public sealed record CallReport(string Method, int AttemptsSent, int? AnsweredAttempt, TimeSpan Latency)
+/// <param name="TotalTime">
+/// How long the request took as a whole: from the first send to the reply, retries included
+/// (the pause kept between requests is not counted); for a timeout — until giving up.
+/// </param>
+public sealed record CallReport(string Method, int AttemptsSent, int? AnsweredAttempt, TimeSpan Latency, TimeSpan TotalTime)
 {
     public bool Success => AnsweredAttempt is not null;
 }
@@ -93,7 +97,7 @@ public sealed partial class MarstekUdpClient : IDisposable
             // Accept a response to any attempt: a late reply to the first one is fine too.
             // id → (attempt number, when it was sent)
             var sent = new Dictionary<int, (int Attempt, DateTime SentUtc)>();
-            var startedUtc = DateTime.UtcNow;
+            DateTime? firstSentUtc = null;
 
             for (var attempt = 1; attempt <= _options.Retries + 1; attempt++)
             {
@@ -104,6 +108,7 @@ public sealed partial class MarstekUdpClient : IDisposable
                     new { id, method, @params = parameters ?? new { id = 0 } });
                 await _udp.SendAsync(payload, _device, ct);
                 _lastSentUtc = DateTime.UtcNow;
+                firstSentUtc ??= _lastSentUtc;
                 sent[id] = (attempt, _lastSentUtc);
                 _options.Trace?.Invoke($"→ {_device} (local port {LocalPort}): {Encoding.UTF8.GetString(payload)}");
 
@@ -111,14 +116,16 @@ public sealed partial class MarstekUdpClient : IDisposable
                 if (response is not null)
                 {
                     var answered = sent[answeredId];
-                    Report(new CallReport(method, attempt, answered.Attempt, DateTime.UtcNow - answered.SentUtc));
+                    var now = DateTime.UtcNow;
+                    Report(new CallReport(method, attempt, answered.Attempt, now - answered.SentUtc, now - firstSentUtc.Value));
                     return response;
                 }
 
                 _options.Trace?.Invoke($"no response to attempt {attempt}");
             }
 
-            Report(new CallReport(method, _options.Retries + 1, null, DateTime.UtcNow - startedUtc));
+            var spent = DateTime.UtcNow - (firstSentUtc ?? DateTime.UtcNow);
+            Report(new CallReport(method, _options.Retries + 1, null, spent, spent));
             throw new TimeoutException(
                 $"Device {_device} did not respond to {method} ({_options.Retries + 1} attempts).");
         }

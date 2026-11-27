@@ -56,6 +56,9 @@ public sealed record MonitorState(
     /// <summary>Requests of the last poll: how long each reply took, retries, requests left unanswered.</summary>
     public IReadOnlyList<CallReport> LastCalls { get; init; } = [];
 
+    /// <summary>How long the slowest request of the last poll took, retries and timeouts included; null — no requests.</summary>
+    public TimeSpan? SlowestCall => LastCalls.Count > 0 ? LastCalls.Max(c => c.TotalTime) : null;
+
     // Power flows from ES.GetStatus, from the battery's point of view. null — the firmware did not respond
     // or did not send the field. Observed on a Venus E 3.0 (FW 150):
     //   outage:                   ongrid 0,     offgrid = load — the battery feeds the backup socket;

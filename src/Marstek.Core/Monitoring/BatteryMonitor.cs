@@ -268,7 +268,7 @@ public sealed class BatteryMonitor : IAsyncDisposable
     {
         { Success: false } => $"{r.Method}: NO REPLY ({r.AttemptsSent} attempt(s), {r.Latency.TotalSeconds:0.0} s)",
         { AnsweredAttempt: var a } when a == r.AttemptsSent && a == 1 => $"{r.Method}: ok {r.Latency.TotalSeconds:0.00} s",
-        _ => $"{r.Method}: ok {r.Latency.TotalSeconds:0.00} s — reply to attempt {r.AnsweredAttempt} of {r.AttemptsSent}",
+        _ => $"{r.Method}: ok {r.Latency.TotalSeconds:0.00} s — reply to attempt {r.AnsweredAttempt} of {r.AttemptsSent}, {r.TotalTime.TotalSeconds:0.0} s in all",
     };
 
     private static string Minutes(TimeSpan t) =>
