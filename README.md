@@ -100,6 +100,11 @@ so a translation that misses one does not compile. The command-line tool stays i
 The service commands called by the installer (`--exit`, `--enable-autostart`, `--remove-autostart`)
 write a log to `%LOCALAPPDATA%\MarstekMonitor\service.log`.
 
+Every request to the battery goes to `%LOCALAPPDATA%\MarstekMonitor\network.log`: the method, how long the
+reply took, whether it was a reply to a retry, requests left unanswered, and the pauses while the battery is
+silent. A run of unanswered polls followed by "answers again after N min of silence" is what a battery
+reboot looks like. Past 1 MB the file becomes `network.old.log`.
+
 `tools\check-real-state.ps1` shows the real install state (autostart, files, processes).
 Run it from a regular console: processes inside MSIX apps (for example, a terminal started
 from Claude Desktop) see a virtualized HKCU and AppData, so the result would be wrong.
@@ -119,7 +124,11 @@ tests/
 ## Local API quirks (Venus E 3.0, FW 150)
 
 - Replies go to the port the request came from, so the app listens on a random port.
-- Some requests get lost — the client retries them; poll no more often than every 30 seconds.
+- The network module is weak: many requests go unanswered or are answered after several seconds, and
+  other Local API users report freezes and reboots (with settings reset) under frequent polling. So the app
+  is gentle: at most once a minute, 4 s between requests, waits 10 s for a reply and retries only once
+  (an early retry would make the battery process the same request twice), and while the battery is silent
+  the pause between polls doubles after each failure, up to 10 minutes. "Refresh now" still polls at once.
 - `soc` arrives as a number although the documentation describes it as a string; the parser accepts both.
 - Powers are signed from the battery's point of view: `ongrid_power` is negative while the battery charges
   from the grid and positive while it feeds the house. `offgrid_power` is the backup socket load.

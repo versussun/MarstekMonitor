@@ -106,7 +106,7 @@ internal static class Commands
                 Out.Fail(ex.Message);
             }
 
-            await Task.Delay(1500, ct);
+            await Task.Delay(4000, ct); // the battery's network module is weak — do not rush it
         }
 
         if (localPort is null)
@@ -135,7 +135,6 @@ internal static class Commands
         {
             DevicePort = port,
             LocalPort = localPort,
-            MinInterval = TimeSpan.FromSeconds(1.5),
             Trace = trace,
         }))
         {
@@ -177,7 +176,7 @@ internal static class Commands
         var ip = cli.RequireIp();
         var port = cli.Int("port", 30000);
         int? localPort = cli.Has("local-port") ? cli.Int("local-port", 0) : null;
-        var interval = Math.Max(10, cli.Int("interval", 60));
+        var interval = Math.Max(60, cli.Int("interval", 60));
 
         using var api = new MarstekUdpClient(ip, new MarstekClientOptions
         {

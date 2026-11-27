@@ -8,7 +8,7 @@ public partial class App : Application
 {
     private const string InstanceName = "MarstekMonitor";
 
-    private readonly BatteryMonitor _monitor = new();
+    private readonly BatteryMonitor _monitor = new() { Log = NetworkLog.Write };
     private AlertTracker _alerts = new();
     private SingleInstance? _instance;
     private TrayIcon? _tray;

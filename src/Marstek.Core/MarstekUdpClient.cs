@@ -17,17 +17,32 @@ public sealed class MarstekClientOptions
     /// </summary>
     public int? LocalPort { get; init; }
 
-    /// <summary>How long to wait for a response per attempt.</summary>
-    public TimeSpan Timeout { get; init; } = TimeSpan.FromSeconds(3);
+    /// <summary>
+    /// How long to wait for a response per attempt. The battery's network module is weak and sometimes
+    /// answers after several seconds; resending too early only makes it process the same request twice.
+    /// </summary>
+    public TimeSpan Timeout { get; init; } = TimeSpan.FromSeconds(10);
 
     /// <summary>How many times to retry a request that got no response.</summary>
-    public int Retries { get; init; } = 2;
+    public int Retries { get; init; } = 1;
 
     /// <summary>Minimum pause between requests — the Local API is easy to overload.</summary>
-    public TimeSpan MinInterval { get; init; } = TimeSpan.FromMilliseconds(700);
+    public TimeSpan MinInterval { get; init; } = TimeSpan.FromSeconds(4);
 
     /// <summary>Debug output of every packet.</summary>
     public Action<string>? Trace { get; init; }
+
+    /// <summary>Called after every request (success or timeout) — for the connection log.</summary>
+    public Action<CallReport>? CallCompleted { get; init; }
+}
+
+/// <param name="Method">Local API method.</param>
+/// <param name="AttemptsSent">How many times the request was sent.</param>
+/// <param name="AnsweredAttempt">Which attempt (1-based) the reply belongs to; null — no reply.</param>
+/// <param name="Latency">Time from sending the answered attempt to its reply; for a timeout — total time spent.</param>
+public sealed record CallReport(string Method, int AttemptsSent, int? AnsweredAttempt, TimeSpan Latency)
+{
+    public bool Success => AnsweredAttempt is not null;
 }
 
 /// <summary>
@@ -76,26 +91,34 @@ public sealed partial class MarstekUdpClient : IDisposable
         try
         {
             // Accept a response to any attempt: a late reply to the first one is fine too.
-            var sentIds = new HashSet<int>();
+            // id → (attempt number, when it was sent)
+            var sent = new Dictionary<int, (int Attempt, DateTime SentUtc)>();
+            var startedUtc = DateTime.UtcNow;
 
-            for (var attempt = 0; attempt <= _options.Retries; attempt++)
+            for (var attempt = 1; attempt <= _options.Retries + 1; attempt++)
             {
                 var id = Interlocked.Increment(ref _nextId);
-                sentIds.Add(id);
 
                 await ThrottleAsync(ct);
                 var payload = JsonSerializer.SerializeToUtf8Bytes(
                     new { id, method, @params = parameters ?? new { id = 0 } });
                 await _udp.SendAsync(payload, _device, ct);
                 _lastSentUtc = DateTime.UtcNow;
+                sent[id] = (attempt, _lastSentUtc);
                 _options.Trace?.Invoke($"→ {_device} (local port {LocalPort}): {Encoding.UTF8.GetString(payload)}");
 
-                var response = await TryReceiveAsync(sentIds, ct);
-                if (response is not null) return response;
+                var (response, answeredId) = await TryReceiveAsync(sent.Keys, ct);
+                if (response is not null)
+                {
+                    var answered = sent[answeredId];
+                    Report(new CallReport(method, attempt, answered.Attempt, DateTime.UtcNow - answered.SentUtc));
+                    return response;
+                }
 
-                _options.Trace?.Invoke($"no response to attempt {attempt + 1}");
+                _options.Trace?.Invoke($"no response to attempt {attempt}");
             }
 
+            Report(new CallReport(method, _options.Retries + 1, null, DateTime.UtcNow - startedUtc));
             throw new TimeoutException(
                 $"Device {_device} did not respond to {method} ({_options.Retries + 1} attempts).");
         }
@@ -105,7 +128,19 @@ public sealed partial class MarstekUdpClient : IDisposable
         }
     }
 
-    private async Task<string?> TryReceiveAsync(HashSet<int> expectedIds, CancellationToken ct)
+    private void Report(CallReport report)
+    {
+        try
+        {
+            _options.CallCompleted?.Invoke(report);
+        }
+        catch
+        {
+            // logging must never break polling
+        }
+    }
+
+    private async Task<(string? Response, int Id)> TryReceiveAsync(ICollection<int> expectedIds, CancellationToken ct)
     {
         using var timeout = CancellationTokenSource.CreateLinkedTokenSource(ct);
         timeout.CancelAfter(_options.Timeout);
@@ -122,14 +157,14 @@ public sealed partial class MarstekUdpClient : IDisposable
                     continue; // packet from another device
 
                 if (TryGetResponseId(text, out var id) && expectedIds.Contains(id))
-                    return text;
+                    return (text, id);
 
                 // Someone else's request (e.g. from the Marstek app) or a late reply to an earlier call.
             }
         }
         catch (OperationCanceledException) when (!ct.IsCancellationRequested)
         {
-            return null;
+            return (null, 0);
         }
     }
 

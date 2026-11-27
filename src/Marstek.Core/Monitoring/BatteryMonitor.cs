@@ -17,7 +17,27 @@ public sealed class BatteryMonitor : IAsyncDisposable
     private CancellationTokenSource? _cts;
     private Task _loop = Task.CompletedTask;
 
+    /// <summary>Longest pause between polls while the battery is silent.</summary>
+    public static readonly TimeSpan MaxBackoff = TimeSpan.FromMinutes(10);
+
     public event Action<MonitorState>? StateChanged;
+
+    /// <summary>Connection log: every request, its latency and retries, pauses after failures. Called on a thread-pool thread.</summary>
+    public Action<string>? Log { get; set; }
+
+    /// <summary>
+    /// Pause before the next poll. While the battery is silent (perhaps rebooting) it is not
+    /// bombarded every interval: the pause doubles after each failed poll, up to <see cref="MaxBackoff"/>.
+    /// </summary>
+    public static TimeSpan NextPollDelay(TimeSpan interval, int consecutiveFailures)
+    {
+        if (consecutiveFailures <= 0) return interval;
+
+        var cap = interval > MaxBackoff ? interval : MaxBackoff;
+        var factor = Math.Pow(2, Math.Min(consecutiveFailures, 20));
+        var delay = TimeSpan.FromTicks((long)Math.Min(interval.Ticks * factor, cap.Ticks));
+        return delay;
+    }
 
     public MonitorState State { get; private set; } = MonitorState.NotConfigured;
 
@@ -71,21 +91,65 @@ public sealed class BatteryMonitor : IAsyncDisposable
         {
             DevicePort = settings.DevicePort,
             LocalPort = 0, // verified on Venus E V3 FW 150: it replies to the source port
+            CallCompleted = report => Log?.Invoke(Describe(report)),
         });
+
+        WriteLog($"start: {settings.DeviceIp}:{settings.DevicePort}, every {settings.Interval.TotalSeconds:0} s, local port {client.LocalPort}");
+
+        var failures = 0;
+        DateTime? silentSince = null;
 
         while (!ct.IsCancellationRequested)
         {
-            await PollOnceAsync(client, settings, ct);
+            if (await PollOnceAsync(client, settings, ct))
+            {
+                if (silentSince is { } since)
+                    WriteLog($"battery answers again after {Minutes(DateTime.Now - since)} of silence");
+                failures = 0;
+                silentSince = null;
+            }
+            else
+            {
+                silentSince ??= DateTime.Now;
+                failures++;
+            }
+
+            var pause = NextPollDelay(settings.Interval, failures);
+            if (failures > 0)
+                WriteLog($"no reply ({failures} poll(s) in a row) — next poll in {Minutes(pause)}");
 
             using var waitCts = CancellationTokenSource.CreateLinkedTokenSource(ct);
-            var delay = Task.Delay(settings.Interval, waitCts.Token);
+            var delay = Task.Delay(pause, waitCts.Token);
             var refresh = _refreshSignal.WaitAsync(waitCts.Token);
             await Task.WhenAny(delay, refresh);
             await waitCts.CancelAsync();
         }
     }
 
-    private async Task PollOnceAsync(MarstekUdpClient client, MonitorSettings settings, CancellationToken ct)
+    private void WriteLog(string message)
+    {
+        try
+        {
+            Log?.Invoke(message);
+        }
+        catch
+        {
+            // logging must never break polling
+        }
+    }
+
+    private static string Describe(CallReport r) => r switch
+    {
+        { Success: false } => $"{r.Method}: NO REPLY ({r.AttemptsSent} attempt(s), {r.Latency.TotalSeconds:0.0} s)",
+        { AnsweredAttempt: var a } when a == r.AttemptsSent && a == 1 => $"{r.Method}: ok {r.Latency.TotalSeconds:0.00} s",
+        _ => $"{r.Method}: ok {r.Latency.TotalSeconds:0.00} s — reply to attempt {r.AnsweredAttempt} of {r.AttemptsSent}",
+    };
+
+    private static string Minutes(TimeSpan t) =>
+        t.TotalMinutes >= 1 ? $"{t.TotalMinutes:0.#} min" : $"{t.TotalSeconds:0} s";
+
+    /// <summary>One poll; false — the battery did not answer Bat.GetStatus.</summary>
+    private async Task<bool> PollOnceAsync(MarstekUdpClient client, MonitorSettings settings, CancellationToken ct)
     {
         try
         {
@@ -117,6 +181,7 @@ public sealed class BatteryMonitor : IAsyncDisposable
                 state = state with { Trend = reading.Trend, Estimate = reading.Estimate, GridPresent = reading.GridPresent, BatteryPowerW = reading.BatteryPowerW };
 
             Publish(state);
+            return true;
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
@@ -131,6 +196,7 @@ public sealed class BatteryMonitor : IAsyncDisposable
                 : ConnectionStatus.Offline;
 
             Publish(previous with { Connection = connection, LastError = ex.Message });
+            return false;
         }
     }
 

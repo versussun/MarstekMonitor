@@ -8,7 +8,8 @@ namespace Marstek.Tray;
 /// <summary>App settings: %AppData%\MarstekMonitor\settings.json.</summary>
 public sealed class AppSettings
 {
-    public const int MinIntervalSeconds = 30;
+    /// <summary>The battery's network module is weak: polling more often than once a minute risks freezing or rebooting it.</summary>
+    public const int MinIntervalSeconds = 60;
 
     /// <summary>DOD range accepted by the battery (DOD.SET in the Local API).</summary>
     public const int MinDischargeDepth = 30;
