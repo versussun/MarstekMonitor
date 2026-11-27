@@ -25,6 +25,9 @@ local network and only reads data — it never changes modes, DOD or any other b
   i.e. the battery stops at 12 %). The Local API can set DOD but not read it, so the app can't learn it by itself.
 - A chart of output power over the last hour under the ring: hover to see the time and value, gaps mark
   periods without a connection. Kept in `%LOCALAPPDATA%\MarstekMonitor\output-history.json` across restarts.
+- A refresh button in the top right corner of the display polls the battery at once (both requests); its icon
+  spins while a poll runs. Under the status line: the requests of the last poll and how long each reply took
+  (`ES.GetStatus 0.31 s · Bat.GetStatus 0.35 s`), with retries and requests left unanswered.
 - Hover tooltip: percentage, charging/discharging, time estimate, Wh, temperature, power.
 - Windows notifications: low charge, critical charge, connection lost for more than 5 minutes.
   Each fires once and fires again only after the charge rises 5 % above the threshold.
@@ -129,6 +132,13 @@ tests/
   is gentle: at most once a minute, 4 s between requests, waits 10 s for a reply and retries only once
   (an early retry would make the battery process the same request twice), and while the battery is silent
   the pause between polls doubles after each failure, up to 10 minutes. "Refresh now" still polls at once.
+- `Bat.GetStatus` is the request other users link to the freezes, and `ES.GetStatus` already carries the charge
+  (`bat_soc`) and the rated capacity (`bat_cap` is 5120 at any charge, not the remaining Wh). So every poll asks
+  `ES.GetStatus`, and `Bat.GetStatus` (exact remaining Wh, temperature) only now and then: every 5 minutes while
+  only the backup socket draws power — the exact Wh is what reveals an outage, see below — and every 30 minutes
+  otherwise; also at start, on "Refresh now", and when `ES.GetStatus` does not answer. In between, the remaining Wh
+  is the last exact value moved by the change of `bat_soc` (1 % = 51.2 Wh), and only an exact value is compared
+  to detect an outage. An outage is therefore noticed within about 5 minutes instead of 1–2.
 - `soc` arrives as a number although the documentation describes it as a string; the parser accepts both.
 - Powers are signed from the battery's point of view: `ongrid_power` is negative while the battery charges
   from the grid and positive while it feeds the house. `offgrid_power` is the backup socket load.

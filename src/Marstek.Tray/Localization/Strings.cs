@@ -57,6 +57,16 @@ internal sealed class Strings
     public required string Offline { get; init; }
     public required Func<DateTime, string> OfflineSince { get; init; }
 
+    // Requests of the last poll: "ES.GetStatus 0.31 s · Bat.GetStatus: no reply"
+    public required string Seconds { get; init; }
+    public required string NoReply { get; init; }
+
+    /// <summary>How many times a request was sent (2 or more).</summary>
+    public required Func<int, string> Attempts { get; init; }
+
+    /// <summary>Tooltip of the request line: what is asked and how often.</summary>
+    public required string RequestsHint { get; init; }
+
     // Settings
     public required string Settings { get; init; }
     public required string BatteryIp { get; init; }

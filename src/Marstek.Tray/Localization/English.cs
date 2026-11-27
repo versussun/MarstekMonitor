@@ -39,6 +39,15 @@ internal static class English
         Offline = "No connection to the battery",
         OfflineSince = t => $"Offline since {t:HH:mm}",
 
+        Seconds = "s",
+        NoReply = "no reply",
+        Attempts = n => $"{n} attempts",
+        RequestsHint = "Requests of the last poll and how long the battery took to reply.\n" +
+                       "ES.GetStatus (charge, power) is sent every poll. Bat.GetStatus (exact Wh, temperature) " +
+                       "is sent every 5 min while only the backup socket draws power — that is how an outage is " +
+                       "noticed — and every 30 min otherwise: it is the request linked to the battery freezing.\n" +
+                       "The refresh button asks for both.",
+
         Settings = "Settings",
         BatteryIp = "Battery IP",
         Find = "Find",

@@ -150,6 +150,44 @@ public class RuntimeEstimatorTests
     }
 
     [Fact]
+    public void A_carried_over_wh_does_not_prove_the_grid_during_an_outage()
+    {
+        var estimator = new RuntimeEstimator();
+        estimator.Update(State(3005, offGrid: 173, grid: 0, minutes: 0), DefaultDod);
+        Assert.False(estimator.Update(State(3000, offGrid: 173, grid: 0, minutes: 2), DefaultDod)?.GridPresent);
+
+        // Bat.GetStatus is not asked every poll: the Wh stays put although ~29 Wh were drawn.
+        PowerReading? reading = null;
+        for (var minute = 3; minute <= 12; minute++)
+            reading = estimator.Update(State(3000, offGrid: 173, grid: 0, minutes: minute) with { RemainingWhFresh = false }, DefaultDod);
+
+        Assert.False(reading?.GridPresent);
+        Assert.Equal(ChargeTrend.Discharging, reading?.Trend);
+    }
+
+    [Fact]
+    public void An_outage_is_noticed_at_the_next_fresh_reading()
+    {
+        var estimator = new RuntimeEstimator();
+        const double load = 226;
+
+        // Grid until minute 2, then the battery feeds the socket. Exact Wh only every 5 minutes.
+        PowerReading? reading = null;
+        for (var minute = 0; minute <= 5; minute++)
+        {
+            var wh = 4454 - Math.Max(0, minute - 2) * load / 60;
+            var fresh = minute % 5 == 0;
+            reading = estimator.Update(State(fresh ? wh : 4454, offGrid: load, grid: 0, minutes: minute) with { RemainingWhFresh = fresh }, DefaultDod);
+
+            if (minute < 5) Assert.True(reading?.GridPresent);
+        }
+
+        // Minute 5: 3 minutes at 226 W ≈ 11 Wh down.
+        Assert.False(reading?.GridPresent);
+        Assert.Equal(ChargeTrend.Discharging, reading?.Trend);
+    }
+
+    [Fact]
     public void Grid_coming_back_is_followed_at_once()
     {
         var estimator = new RuntimeEstimator();

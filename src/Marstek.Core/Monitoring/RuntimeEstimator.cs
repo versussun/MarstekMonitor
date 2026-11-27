@@ -89,6 +89,16 @@ public sealed class RuntimeEstimator
             : null, gridPresent, watts);
     }
 
+    /// <summary>
+    /// Only the backup socket draws power and nothing flows through the grid port: an outage and
+    /// the grid powering the socket read the same, and only the exact remaining Wh tells them apart.
+    /// </summary>
+    public bool OnlyBackupSocketDraws(double? gridPowerW, double? offGridPowerW) =>
+        Math.Abs(gridPowerW ?? 0) < IdleBelowW && Math.Max(0, offGridPowerW ?? 0) >= IdleBelowW;
+
+    /// <summary>Whether there is a reference Wh to compare the next fresh reading with.</summary>
+    public bool HasReference => _referenceWh is not null;
+
     public void Reset()
     {
         _smoothedW = null;
@@ -130,7 +140,11 @@ public sealed class RuntimeEstimator
         // (an outage) or the grid does (the battery is idle). Assume the grid — it is the usual case —
         // until the remaining Wh goes down; switch back once the socket has drawn enough energy
         // without the battery going down.
-        if (state.RemainingWh is { } wh)
+        if (_referenceWh is not null)
+            _expectedDrainWh += backupLoad * elapsedHours;
+
+        // A carried-over Wh can't go down, so comparing it would soon "prove" the grid during an outage.
+        if (state.RemainingWh is { } wh && state.RemainingWhFresh)
         {
             if (_referenceWh is not { } reference)
             {
@@ -139,7 +153,6 @@ public sealed class RuntimeEstimator
             }
             else
             {
-                _expectedDrainWh += backupLoad * elapsedHours;
                 if (reference - wh >= OutageDropWh)
                 {
                     _socketOnGrid = false;

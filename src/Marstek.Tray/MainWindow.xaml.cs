@@ -5,6 +5,7 @@ using System.Net.Sockets;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
+using System.Windows.Media.Animation;
 using Marstek.Core;
 using Marstek.Core.Monitoring;
 using Marstek.Tray.Localization;
@@ -24,6 +25,8 @@ public partial class MainWindow : Window
     private sealed record LanguageOption(string? Code, string Name);
 
     private bool _fillingLanguageBox;
+    private bool _polling;
+    private ConnectionStatus _shownConnection = ConnectionStatus.NotConfigured;
 
     public MainWindow()
     {
@@ -36,6 +39,7 @@ public partial class MainWindow : Window
         LoadSettings(App.Current.Settings);
         ShowState(App.Current.State);
         ShowHistory(App.Current.OutputHistory);
+        ShowPolling(App.Current.IsPolling);
 
         IsVisibleChanged += (_, _) =>
         {
@@ -82,6 +86,10 @@ public partial class MainWindow : Window
         EstimateText.Visibility = EstimateText.Text.Length > 0 ? Visibility.Visible : Visibility.Hidden;
         EnergyText.Text = StateText.Energy(state);
         StatusText.Text = StateText.Connection(state);
+        RequestsText.Text = StateText.Requests(state);
+        RequestsText.Visibility = RequestsText.Text.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
+        _shownConnection = state.Connection;
+        UpdateRefreshButton();
 
         // Input — everything coming in (grid, solar), output — what the station powers; lit up while power flows.
         InputText.Text = StateText.Power(state.InputW);
@@ -92,6 +100,27 @@ public partial class MainWindow : Window
         InputArrow.Stroke = inputActive ? GreenBrush : DisplayDim;
         OutputArrow.Stroke = outputActive ? DisplayText : DisplayDim;
         InputPanel.Opacity = OutputPanel.Opacity = online ? 1 : 0.55;
+    }
+
+    /// <summary>The refresh icon spins while a poll runs; the button is off meanwhile.</summary>
+    public void ShowPolling(bool polling)
+    {
+        if (polling == _polling) return;
+        _polling = polling;
+
+        RefreshRotation.BeginAnimation(RotateTransform.AngleProperty, polling
+            ? new DoubleAnimation(0, 360, TimeSpan.FromSeconds(1)) { RepeatBehavior = RepeatBehavior.Forever }
+            : null);
+        UpdateRefreshButton();
+    }
+
+    private void UpdateRefreshButton() =>
+        RefreshButton.IsEnabled = !_polling && _shownConnection != ConnectionStatus.NotConfigured;
+
+    private void RefreshButton_Click(object sender, RoutedEventArgs e)
+    {
+        ShowPolling(true); // at once, even if the poll waits a moment for the gap between requests
+        App.Current.RefreshNow();
     }
 
     /// <summary>Redraws the output chart; also moves its time axis on to now.</summary>
@@ -115,6 +144,8 @@ public partial class MainWindow : Window
         OutputChart.InvalidateVisual();
         InputLabel.Text = T.Input.ToUpper(CultureInfo.CurrentCulture);
         OutputLabel.Text = T.Output.ToUpper(CultureInfo.CurrentCulture);
+        RefreshButton.ToolTip = T.RefreshNow;
+        RequestsText.ToolTip = T.RequestsHint;
         SettingsHeader.Text = T.Settings;
         IpLabel.Text = T.BatteryIp;
         FindButton.Content = T.Find;

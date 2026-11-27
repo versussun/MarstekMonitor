@@ -20,6 +20,9 @@ public partial class App : Application
 
     public MonitorState State => _monitor.State;
 
+    /// <summary>A poll of the battery is running right now.</summary>
+    public bool IsPolling => _monitor.IsPolling;
+
     /// <summary>Output power over the last hour, for the chart; kept across restarts.</summary>
     public PowerHistory OutputHistory { get; } = new();
 
@@ -80,6 +83,7 @@ public partial class App : Application
             _tray.ExitRequested += ExitApp;
 
             _monitor.StateChanged += state => Dispatcher.InvokeAsync(() => OnStateChanged(state));
+            _monitor.PollingChanged += polling => Dispatcher.InvokeAsync(() => _window?.ShowPolling(polling));
 
             var startMinimized = e.Args.Contains("--minimized");
             if (Settings.ToMonitorSettings() is { } monitorSettings)

@@ -46,6 +46,16 @@ public sealed record MonitorState(
     /// <summary>Whether there is any charge data at all.</summary>
     public bool HasData => Soc is not null;
 
+    /// <summary>
+    /// true — <see cref="RemainingWh"/> was just read with Bat.GetStatus; false — carried over from an
+    /// earlier reading and moved by the change of the charge percentage (Bat.GetStatus is not sent every poll).
+    /// Only a fresh value may be compared to tell an outage from the grid.
+    /// </summary>
+    public bool RemainingWhFresh { get; init; } = true;
+
+    /// <summary>Requests of the last poll: how long each reply took, retries, requests left unanswered.</summary>
+    public IReadOnlyList<CallReport> LastCalls { get; init; } = [];
+
     // Power flows from ES.GetStatus, from the battery's point of view. null — the firmware did not respond
     // or did not send the field. Observed on a Venus E 3.0 (FW 150):
     //   outage:                   ongrid 0,     offgrid = load — the battery feeds the backup socket;

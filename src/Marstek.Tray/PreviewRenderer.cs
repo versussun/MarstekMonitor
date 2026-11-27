@@ -2,6 +2,7 @@ using System.IO;
 using System.Windows;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
+using Marstek.Core;
 using Marstek.Core.Monitoring;
 using Marstek.Tray.Localization;
 using Drawing = System.Drawing;
@@ -20,11 +21,21 @@ internal static class PreviewRenderer
     [
         ("connecting", MonitorState.Connecting),
         ("100", Estimated(Online(100, 5120, ChargeTrend.Idle) with { OffGridPowerW = 157, GridPowerW = 0, PvPowerW = 0 })),
-        ("87", Estimated(Online(87, 4454, ChargeTrend.Discharging) with { OffGridPowerW = 173, GridPowerW = 0, PvPowerW = 0 })),
-        ("42", Estimated(Online(42, 2150, ChargeTrend.Charging) with { OffGridPowerW = 150, GridPowerW = -1483, PvPowerW = 0 })),
+        ("87", Estimated(Online(87, 4454, ChargeTrend.Discharging) with { OffGridPowerW = 173, GridPowerW = 0, PvPowerW = 0 }) with
+        {
+            LastCalls = [Call("ES.GetStatus", 0.31), Call("Bat.GetStatus", 0.35)],
+        }),
+        ("42", Estimated(Online(42, 2150, ChargeTrend.Charging) with { OffGridPowerW = 150, GridPowerW = -1483, PvPowerW = 0 }) with
+        {
+            LastCalls = [Call("ES.GetStatus", 11.2, attempts: 2)],
+        }),
         ("18", Estimated(Online(18, 920, ChargeTrend.Discharging) with { OffGridPowerW = 1200, GridPowerW = 0, PvPowerW = 0 })),
         ("5", Estimated(Online(5, 256, ChargeTrend.Discharging) with { OffGridPowerW = 90, GridPowerW = 0, PvPowerW = 0 })),
-        ("offline", Online(63, 3225, ChargeTrend.Unknown) with { Connection = ConnectionStatus.Offline }),
+        ("offline", Online(63, 3225, ChargeTrend.Unknown) with
+        {
+            Connection = ConnectionStatus.Offline,
+            LastCalls = [Call("ES.GetStatus", null, attempts: 2), Call("Bat.GetStatus", null, attempts: 2)],
+        }),
         ("none", MonitorState.NotConfigured),
         ("75 charging", Estimated(Online(75, 3840, ChargeTrend.Charging) with { OffGridPowerW = 150, GridPowerW = -1483, PvPowerW = 0 })),
         ("100 charging", Estimated(Online(99.6, 5100, ChargeTrend.Charging) with { OffGridPowerW = 0, GridPowerW = -200, PvPowerW = 0 })),
@@ -107,6 +118,10 @@ internal static class PreviewRenderer
 
         File.WriteAllLines(path, lines);
     }
+
+    /// <summary>A request of the last poll; seconds null — no reply.</summary>
+    private static CallReport Call(string method, double? seconds, int attempts = 1) =>
+        new(method, attempts, seconds is null ? null : attempts, TimeSpan.FromSeconds(seconds ?? 24));
 
     private static MonitorState Online(double soc, double remainingWh, ChargeTrend trend) =>
         new(ConnectionStatus.Online, soc, remainingWh, 5120, 24, trend, SampleTime, null);
