@@ -45,9 +45,9 @@ internal static class English
         Attempts = n => $"{n} attempts",
         RequestsHint = "Requests of the last poll and how long the battery took to reply.\n" +
                        "ES.GetStatus (charge, power) is sent every poll. Bat.GetStatus (exact Wh, temperature) " +
-                       "is sent every 5 min while only the backup socket draws power — that is how an outage is " +
-                       "noticed — and every 30 min otherwise: it is the request linked to the battery freezing.\n" +
-                       "The refresh button asks for both.",
+                       "is sent only while the backup socket alone draws power, every 5 min — that is how an outage " +
+                       "is noticed. It is the request linked to the battery freezing, so it is not sent otherwise.\n" +
+                       "The refresh button asks for both only in that case.",
 
         Settings = "Settings",
         BatteryIp = "Battery IP",

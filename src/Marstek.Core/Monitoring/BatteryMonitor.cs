@@ -7,8 +7,8 @@ public sealed record MonitorSettings(IPAddress DeviceIp, int DevicePort, TimeSpa
 
 /// <summary>
 /// Polls the battery periodically and publishes <see cref="MonitorState"/>. Every poll asks ES.GetStatus
-/// (charge and power flows); Bat.GetStatus (exact remaining Wh, temperature) is asked only when it is
-/// needed — see <see cref="BatteryStatusSchedule"/>. Events are raised on a thread-pool thread.
+/// (charge and power flows); Bat.GetStatus (exact remaining Wh, temperature) is asked only to detect
+/// an outage — see <see cref="BatteryStatusSchedule"/>. Events are raised on a thread-pool thread.
 /// </summary>
 public sealed class BatteryMonitor : IAsyncDisposable
 {
@@ -183,7 +183,6 @@ public sealed class BatteryMonitor : IAsyncDisposable
                 DateTime.Now,
                 _lastBatteryStatusAttempt,
                 manual,
-                esAnswered: es?.Soc is not null,
                 onlyBackupSocketDraws: es is not null && _estimator.OnlyBackupSocketDraws(es.OnGridPowerW, es.OffGridPowerW),
                 hasReference: _estimator.HasReference))
         {

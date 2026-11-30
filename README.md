@@ -27,7 +27,7 @@ local network and only reads data — it never changes modes, DOD or any other b
   periods without a connection. Kept in `%LOCALAPPDATA%\MarstekMonitor\output-history.json` across restarts.
   A yellow line on the same chart shows how long the battery took to reply (the slowest request of each poll,
   retries and timeouts included; seconds scale on the left), kept in `reply-time-history.json` next to it.
-- A refresh button in the top right corner of the display polls the battery at once (both requests); its icon
+- A refresh button in the top right corner of the display polls the battery at once (`Bat.GetStatus` too while watching for an outage); its icon
   spins while a poll runs. Under the status line: the requests of the last poll and how long each reply took
   (`ES.GetStatus 0.31 s · Bat.GetStatus 0.35 s`), with retries and requests left unanswered.
 - Hover tooltip: percentage, charging/discharging, time estimate, Wh, temperature, power.
@@ -140,11 +140,13 @@ tests/
   the pause between polls doubles after each failure, up to 10 minutes. "Refresh now" still polls at once.
 - `Bat.GetStatus` is the request other users link to the freezes, and `ES.GetStatus` already carries the charge
   (`bat_soc`) and the rated capacity (`bat_cap` is 5120 at any charge, not the remaining Wh). So every poll asks
-  `ES.GetStatus`, and `Bat.GetStatus` (exact remaining Wh, temperature) only now and then: every 5 minutes while
-  only the backup socket draws power — the exact Wh is what reveals an outage, see below — and every 30 minutes
-  otherwise; also at start, on "Refresh now", and when `ES.GetStatus` does not answer. In between, the remaining Wh
-  is the last exact value moved by the change of `bat_soc` (1 % = 51.2 Wh), and only an exact value is compared
-  to detect an outage. An outage is therefore noticed within about 5 minutes instead of 1–2.
+  `ES.GetStatus`, and `Bat.GetStatus` (exact remaining Wh, temperature) only to detect an outage: every 5 minutes
+  (and on "Refresh now") while only the backup socket draws power — the exact Wh is what reveals an outage, see
+  below. At any other time it is never sent: not at start, not while charging or feeding the house, and not when
+  `ES.GetStatus` fails to answer. Otherwise the remaining Wh is the last exact value moved by the change of
+  `bat_soc` (1 % = 51.2 Wh), or `bat_soc` × capacity if there is none yet, and only an exact value is compared
+  to detect an outage. An outage is therefore noticed within about 5 minutes instead of 1–2. The temperature is
+  only known from a `Bat.GetStatus` reply, so it is the one read during the last outage watch, or absent.
 - `soc` arrives as a number although the documentation describes it as a string; the parser accepts both.
 - Powers are signed from the battery's point of view: `ongrid_power` is negative while the battery charges
   from the grid and positive while it feeds the house. `offgrid_power` is the backup socket load.
