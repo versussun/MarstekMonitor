@@ -261,6 +261,31 @@
                           Margin="0,4,0,0"
                           Click="AutoStartBox_Click" />
 
+                <CheckBox x:Name="CheckUpdatesBox"
+                          Margin="0,4,0,0"
+                          Click="CheckUpdatesBox_Click" />
+
+                <!-- Version and update check: "Version 1.9.0 · Download version 1.10.0   [Check for updates]" -->
+                <Grid Margin="0,12,0,0">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+
+                    <StackPanel VerticalAlignment="Center" Margin="0,0,12,0">
+                        <TextBlock x:Name="VersionText" Opacity="0.75" />
+                        <TextBlock x:Name="UpdateText" TextWrapping="Wrap" Opacity="0.75" Visibility="Collapsed" />
+                        <TextBlock x:Name="UpdateLinkText" Visibility="Collapsed">
+                            <Hyperlink x:Name="UpdateLink" Click="UpdateLink_Click">
+                                <Run x:Name="UpdateLinkRun" />
+                            </Hyperlink>
+                        </TextBlock>
+                    </StackPanel>
+                    <Button x:Name="CheckUpdatesButton"
+                            Grid.Column="1"
+                            Click="CheckUpdatesButton_Click" />
+                </Grid>
+
                 <Grid Margin="0,20,0,0">
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="*" />

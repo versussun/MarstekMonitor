@@ -62,6 +62,7 @@ internal static class Ukrainian
         Language = "Мова",
         SystemLanguage = "Як у системі",
         StartWithWindows = "Запускати разом з Windows",
+        CheckForUpdatesAutomatically = "Автоматично перевіряти оновлення",
         Save = "Зберегти",
 
         Saved = "Збережено",
@@ -79,6 +80,15 @@ internal static class Ukrainian
         CriticalNotBelowLow = "Критичний рівень має бути нижчим за поріг попередження",
         InvalidDischargeDepth = (min, max) => $"Глибина розряду — від {min} до {max} %, як налаштовано на батареї",
         StartupFailed = error => $"Не вдалося запустити Marstek Monitor:\n{error}",
+
+        CheckForUpdates = "Перевірити оновлення",
+        AppVersion = version => $"Версія {version}",
+        CheckingForUpdates = "Перевіряю оновлення…",
+        UpToDate = version => $"У вас остання версія ({version}).",
+        UpdateCheckFailed = error => $"Не вдалося перевірити оновлення: {error}",
+        DownloadUpdate = version => $"Завантажити версію {version}",
+        UpdateAvailableTitle = version => $"Доступна Marstek Monitor {version}",
+        UpdateAvailableMessage = current => $"У вас {current}. Натисніть, щоб відкрити сторінку завантаження.",
 
         Open = "Відкрити",
         RefreshNow = "Оновити зараз",

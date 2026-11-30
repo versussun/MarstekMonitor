@@ -82,6 +82,7 @@ internal sealed class Strings
     public required string Language { get; init; }
     public required string SystemLanguage { get; init; }
     public required string StartWithWindows { get; init; }
+    public required string CheckForUpdatesAutomatically { get; init; }
     public required string Save { get; init; }
 
     // Messages in the window
@@ -100,6 +101,21 @@ internal sealed class Strings
     public required string CriticalNotBelowLow { get; init; }
     public required Func<int, int, string> InvalidDischargeDepth { get; init; }
     public required Func<string, string> StartupFailed { get; init; }
+
+    // Updates
+    /// <summary>Button in the window and item of the tray menu.</summary>
+    public required string CheckForUpdates { get; init; }
+    public required Func<string, string> AppVersion { get; init; }
+    public required string CheckingForUpdates { get; init; }
+    public required Func<string, string> UpToDate { get; init; }
+    public required Func<string, string> UpdateCheckFailed { get; init; }
+
+    /// <summary>Link in the window and item of the tray menu: "Download version 1.10.0".</summary>
+    public required Func<string, string> DownloadUpdate { get; init; }
+    public required Func<string, string> UpdateAvailableTitle { get; init; }
+
+    /// <summary>The argument is the running version.</summary>
+    public required Func<string, string> UpdateAvailableMessage { get; init; }
 
     // Tray menu
     public required string Open { get; init; }

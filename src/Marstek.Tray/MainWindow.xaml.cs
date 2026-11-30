@@ -48,8 +48,54 @@ public partial class MainWindow : Window
             if (IsVisible) AutoStartBox.IsChecked = AutoStart.IsEnabled;
         };
 
+        CheckUpdatesBox.IsChecked = App.Current.Settings.CheckForUpdates;
+        ShowUpdateStatus();
+
         Localizer.Changed += OnLanguageChanged;
-        Closed += (_, _) => Localizer.Changed -= OnLanguageChanged;
+        App.Current.UpdateStatusChanged += ShowUpdateStatus;
+        Closed += (_, _) =>
+        {
+            Localizer.Changed -= OnLanguageChanged;
+            App.Current.UpdateStatusChanged -= ShowUpdateStatus;
+        };
+    }
+
+    /// <summary>Version line: the result of the last check, or a link to a newer release.</summary>
+    private void ShowUpdateStatus()
+    {
+        var app = App.Current;
+        VersionText.Text = T.AppVersion(App.CurrentVersionText);
+        CheckUpdatesButton.IsEnabled = !app.IsCheckingForUpdates;
+
+        if (app.AvailableUpdate is { } update && !app.IsCheckingForUpdates)
+        {
+            UpdateLinkRun.Text = T.DownloadUpdate(update.Version.ToString(3));
+            UpdateLinkText.Visibility = Visibility.Visible;
+            UpdateText.Visibility = Visibility.Collapsed;
+        }
+        else
+        {
+            UpdateLinkText.Visibility = Visibility.Collapsed;
+            UpdateText.Text = app.UpdateStatus;
+            UpdateText.Visibility = app.UpdateStatus.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
+        }
+    }
+
+    private async void CheckUpdatesButton_Click(object sender, RoutedEventArgs e) =>
+        await App.Current.CheckForUpdatesAsync(manual: false); // the result shows right here, no notification needed
+
+    private void UpdateLink_Click(object sender, RoutedEventArgs e) => App.Current.OpenUpdatePage();
+
+    private void CheckUpdatesBox_Click(object sender, RoutedEventArgs e)
+    {
+        try
+        {
+            App.Current.SetCheckForUpdates(CheckUpdatesBox.IsChecked == true);
+        }
+        catch (Exception ex)
+        {
+            ShowMessage(T.CouldNotSave(ex.Message), isError: true);
+        }
     }
 
     private static Strings T => Localizer.Text;
@@ -169,6 +215,8 @@ public partial class MainWindow : Window
         DodBox.ToolTip = T.DischargeDepthHint;
         LanguageLabel.Text = T.Language;
         AutoStartBox.Content = T.StartWithWindows;
+        CheckUpdatesBox.Content = T.CheckForUpdatesAutomatically;
+        CheckUpdatesButton.Content = T.CheckForUpdates;
         SaveButton.Content = T.Save;
         FillLanguageBox();
     }
@@ -199,6 +247,10 @@ public partial class MainWindow : Window
         // Messages from before the switch would stay in the old language.
         MessageText.Text = "";
         DiscoveryText.Visibility = Visibility.Collapsed;
+        UpdateText.Visibility = Visibility.Collapsed;
+        VersionText.Text = T.AppVersion(App.CurrentVersionText);
+        if (App.Current.AvailableUpdate is { } update)
+            UpdateLinkRun.Text = T.DownloadUpdate(update.Version.ToString(3));
     }
 
     private void LanguageBox_SelectionChanged(object sender, SelectionChangedEventArgs e)
@@ -348,7 +400,10 @@ public partial class MainWindow : Window
             LowPercent = low,
             CriticalPercent = critical,
             DischargeDepthPercent = dischargeDepth,
-            Language = App.Current.Settings.Language, // changed by the language list, not by the Save button
+            // Changed by their own controls, not by the Save button
+            Language = App.Current.Settings.Language,
+            CheckForUpdates = App.Current.Settings.CheckForUpdates,
+            NotifiedUpdateVersion = App.Current.Settings.NotifiedUpdateVersion,
         };
         return true;
     }

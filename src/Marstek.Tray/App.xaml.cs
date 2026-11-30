@@ -1,5 +1,8 @@
+using System.Net.Http;
 using System.Windows;
+using System.Windows.Threading;
 using Marstek.Core.Monitoring;
+using Marstek.Core.Updates;
 using Marstek.Tray.Localization;
 
 namespace Marstek.Tray;
@@ -36,6 +39,26 @@ public partial class App : Application
         Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "MarstekMonitor", "reply-time-history.json");
 
     private int _unsavedSamples;
+
+    private readonly UpdateChecker _updates = new("versussun", "MarstekMonitor");
+    private readonly DispatcherTimer _updateTimer = new() { Interval = TimeSpan.FromHours(24) };
+    private bool _checkingForUpdates;
+
+    /// <summary>The running version, major.minor.build.</summary>
+    public static Version CurrentVersion { get; } = Normalize(typeof(App).Assembly.GetName().Version);
+
+    public static string CurrentVersionText => CurrentVersion.ToString(3);
+
+    /// <summary>A newer release found on GitHub, or null.</summary>
+    public ReleaseInfo? AvailableUpdate { get; private set; }
+
+    /// <summary>Raised on the UI thread when a check starts or ends.</summary>
+    public event Action? UpdateStatusChanged;
+
+    /// <summary>The last check result for the window: "" while nothing is to be said.</summary>
+    public string UpdateStatus { get; private set; } = "";
+
+    public bool IsCheckingForUpdates => _checkingForUpdates;
 
     /// <summary>true when the app is really exiting (not just hiding the window).</summary>
     public bool IsExiting { get; private set; }
@@ -88,6 +111,17 @@ public partial class App : Application
             _tray.OpenRequested += ShowMainWindow;
             _tray.RefreshRequested += _monitor.RefreshNow;
             _tray.ExitRequested += ExitApp;
+            _tray.CheckForUpdatesRequested += () => _ = CheckForUpdatesAsync(manual: true);
+            _tray.DownloadUpdateRequested += OpenUpdatePage;
+
+            // First check a little after startup (Windows may still be bringing up the network), then once a day.
+            _updateTimer.Tick += (_, _) =>
+            {
+                _updateTimer.Interval = TimeSpan.FromHours(24);
+                if (Settings.CheckForUpdates) _ = CheckForUpdatesAsync(manual: false);
+            };
+            _updateTimer.Interval = TimeSpan.FromSeconds(30);
+            _updateTimer.Start();
 
             _monitor.StateChanged += state => Dispatcher.InvokeAsync(() => OnStateChanged(state));
             _monitor.PollingChanged += polling => Dispatcher.InvokeAsync(() => _window?.ShowPolling(polling));
@@ -179,6 +213,89 @@ public partial class App : Application
 
     public void RefreshNow() => _monitor.RefreshNow();
 
+    /// <summary>Turns the daily update check on or off and remembers the choice.</summary>
+    public void SetCheckForUpdates(bool enabled)
+    {
+        Settings.CheckForUpdates = enabled;
+        Settings.Save();
+    }
+
+    /// <summary>
+    /// Asks GitHub for the latest release. A manual check always reports its result in a notification;
+    /// an automatic one only announces a release it has not announced before, and fails silently.
+    /// </summary>
+    public async Task CheckForUpdatesAsync(bool manual)
+    {
+        if (_checkingForUpdates) return;
+        _checkingForUpdates = true;
+        UpdateStatus = Localizer.Text.CheckingForUpdates;
+        UpdateStatusChanged?.Invoke();
+
+        try
+        {
+            AvailableUpdate = await _updates.FindNewerAsync(CurrentVersion);
+            _tray?.ShowAvailableUpdate(AvailableUpdate);
+
+            if (AvailableUpdate is { } update)
+            {
+                UpdateStatus = "";
+                var version = update.Version.ToString(3);
+                if (manual || Settings.NotifiedUpdateVersion != version)
+                {
+                    _tray?.NotifyUpdate(update);
+                    Settings.NotifiedUpdateVersion = version;
+                    TrySaveSettings();
+                }
+            }
+            else
+            {
+                UpdateStatus = Localizer.Text.UpToDate(CurrentVersionText);
+                if (manual) _tray?.NotifyInfo(UpdateStatus);
+            }
+        }
+        catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException or System.Text.Json.JsonException)
+        {
+            var message = ex is TaskCanceledException ? "timeout" : ex.Message;
+            UpdateStatus = Localizer.Text.UpdateCheckFailed(message);
+            ServiceLog.Write($"update check failed: {ex.GetType().Name}: {ex.Message}");
+            if (manual) _tray?.NotifyInfo(UpdateStatus);
+        }
+        finally
+        {
+            _checkingForUpdates = false;
+            UpdateStatusChanged?.Invoke();
+        }
+    }
+
+    /// <summary>Opens the release page of the available update (or the list of releases) in the browser.</summary>
+    public void OpenUpdatePage()
+    {
+        var url = AvailableUpdate?.PageUrl is { Length: > 0 } page ? page : _updates.ReleasesPageUrl;
+        try
+        {
+            System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(url) { UseShellExecute = true });
+        }
+        catch (Exception ex)
+        {
+            ServiceLog.Write($"could not open {url}: {ex.GetType().Name}: {ex.Message}");
+        }
+    }
+
+    private void TrySaveSettings()
+    {
+        try
+        {
+            Settings.Save();
+        }
+        catch (Exception ex) when (ex is System.IO.IOException or UnauthorizedAccessException)
+        {
+            // Not critical: at worst the same release is announced again.
+        }
+    }
+
+    private static Version Normalize(Version? v) =>
+        v is null ? new Version(0, 0, 0) : new Version(v.Major, v.Minor, Math.Max(0, v.Build));
+
     private void OnStateChanged(MonitorState state)
     {
         _tray?.Update(state, Settings.LowPercent);
@@ -233,6 +350,7 @@ public partial class App : Application
     private async void ExitApp()
     {
         IsExiting = true;
+        _updateTimer.Stop();
         SaveHistory();
         _tray?.Dispose(); // remove the tray icon right away
         _tray = null;

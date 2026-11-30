@@ -32,6 +32,12 @@ public sealed class AppSettings
     /// <summary>Interface language code ("en", "uk"); null — same as Windows.</summary>
     public string? Language { get; set; }
 
+    /// <summary>Look for a new release on GitHub at startup and once a day.</summary>
+    public bool CheckForUpdates { get; set; } = true;
+
+    /// <summary>The release last announced in a notification, so the same one is not announced every day.</summary>
+    public string? NotifiedUpdateVersion { get; set; }
+
     public static AppSettings Load()
     {
         try

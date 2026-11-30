@@ -39,6 +39,10 @@ local network and only reads data — it never changes modes, DOD or any other b
   quit with "Exit" in the icon menu.
 - Start with Windows (checkbox in the window or in the icon menu).
 - Finds the battery on the network by itself on first run.
+- Update check: about 30 s after startup and then once a day the app asks GitHub for the latest release
+  (`/releases/latest`, tag `vX.Y.Z`) and shows a notification once per new version; clicking it opens the
+  release page. "Check for updates" is also in the icon menu and in Settings, next to the running version,
+  and the automatic check can be turned off there. The app never downloads or installs anything by itself.
 - Interface in English and Ukrainian. By default it follows the Windows display language
   (Ukrainian Windows → Ukrainian, anything else → English); the language can be changed in the window
   and switches immediately, without a restart.

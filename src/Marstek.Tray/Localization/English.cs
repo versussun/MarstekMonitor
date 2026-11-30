@@ -62,6 +62,7 @@ internal static class English
         Language = "Language",
         SystemLanguage = "System default",
         StartWithWindows = "Start with Windows",
+        CheckForUpdatesAutomatically = "Check for updates automatically",
         Save = "Save",
 
         Saved = "Saved",
@@ -79,6 +80,15 @@ internal static class English
         CriticalNotBelowLow = "The critical level must be below the warning threshold",
         InvalidDischargeDepth = (min, max) => $"Discharge depth must be {min}–{max} %, the same as set on the battery",
         StartupFailed = error => $"Marstek Monitor failed to start:\n{error}",
+
+        CheckForUpdates = "Check for updates",
+        AppVersion = version => $"Version {version}",
+        CheckingForUpdates = "Checking for updates…",
+        UpToDate = version => $"You have the latest version ({version}).",
+        UpdateCheckFailed = error => $"Could not check for updates: {error}",
+        DownloadUpdate = version => $"Download version {version}",
+        UpdateAvailableTitle = version => $"Marstek Monitor {version} is available",
+        UpdateAvailableMessage = current => $"You have {current}. Click to open the download page.",
 
         Open = "Open",
         RefreshNow = "Refresh now",
